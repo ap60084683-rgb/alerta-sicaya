@@ -3,7 +3,7 @@
    Los datos (reportes, usuarios, fotos) NUNCA se guardan aquí: siempre van a Supabase.
    Al cambiar archivos de la página, sube el número de VERSION para renovar lo guardado. */
 
-const VERSION = "v9";
+const VERSION = "v10";
 const CACHE = `alerta-sicaya-${VERSION}`;
 
 const ARCHIVOS = [

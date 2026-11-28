@@ -235,30 +235,58 @@ function restaurarBotonReubicar() {
   const boton = $("reubicar");
   if (!boton) return;
   boton.disabled = false;
-  boton.textContent = "Estoy aquí: buscar mi ubicación otra vez";
+  boton.textContent = "📍 Estoy aquí: buscar mi ubicación";
+}
+
+/** Muestra u oculta la guía visual paso a paso para activar el permiso */
+function mostrarGuiaPermiso(visible) {
+  const guia = $("guia-permiso");
+  if (guia) guia.hidden = !visible;
+}
+
+/** Verifica el estado del permiso de geolocalización antes de intentarlo.
+ *  Retorna: 'granted' | 'denied' | 'prompt' | 'unknown'
+ */
+async function estadoPermisoGPS() {
+  try {
+    if (!navigator.permissions) return "unknown";
+    const resultado = await navigator.permissions.query({ name: "geolocation" });
+    return resultado.state; // 'granted' | 'denied' | 'prompt'
+  } catch {
+    return "unknown";
+  }
 }
 
 function ubicar(desdeBoton = false) {
   const cuadro = $("ubicacion");
   cuadro.style.color = "";
   cuadro.textContent = "Buscando tu ubicación...";
-  if (desdeBoton) aviso("");
+  if (desdeBoton) {
+    aviso("");
+    mostrarGuiaPermiso(false);
+  }
 
   const mostrarError = (codigo) => {
-    const mensajes = {
-      1: 'No diste permiso de ubicación. Actívalo en los ajustes del navegador o teléfono y pulsa "Estoy aquí", o toca el mapa.',
-      2: 'El GPS no está disponible ahora. Activa la ubicación del teléfono o toca el mapa para marcar el lugar.',
-      3: 'Tardó demasiado en encontrar tu ubicación. Sal a un lugar abierto o toca el mapa para marcar el lugar.',
-    };
-    const msg = mensajes[codigo] || 'No se pudo obtener la ubicación. Pulsa "Estoy aquí" para reintentar, o toca el mapa.';
+    mostrarGuiaPermiso(false);
+    const mensajeBase = {
+      1: "No tienes el permiso de ubicación activado.",
+      2: "El GPS no está disponible ahora. Activa la ubicación del teléfono o toca el mapa.",
+      3: "Tardó demasiado. Sal a un lugar abierto o toca el mapa para marcar el lugar.",
+    }[codigo] || "No se pudo obtener la ubicación. Intenta de nuevo o toca el mapa.";
     cuadro.style.color = "#dc2626";
-    cuadro.textContent = msg;
-    if (desdeBoton) aviso(msg);
+    cuadro.textContent = mensajeBase;
+    if (codigo === 1) {
+      // Permiso denegado: muestra la guía visual paso a paso
+      mostrarGuiaPermiso(true);
+      if (desdeBoton) aviso("Sigue los pasos de abajo para activar la ubicación, luego toca el botón otra vez.");
+    } else {
+      if (desdeBoton) aviso(mensajeBase);
+    }
   };
 
   if (!window.isSecureContext) {
     restaurarBotonReubicar();
-    const msg = "La ubicación en el teléfono solo funciona con HTTPS. Toca el mapa para marcar el lugar.";
+    const msg = "La ubicación solo funciona con HTTPS. Toca el mapa para marcar el lugar.";
     cuadro.style.color = "#dc2626";
     cuadro.textContent = msg;
     if (desdeBoton) aviso(msg);
@@ -301,6 +329,7 @@ function ubicar(desdeBoton = false) {
     }
     restaurarBotonReubicar();
     if (pos) {
+      mostrarGuiaPermiso(false);
       pintarUbicacion();
     } else if (!silencioso) {
       mostrarError(3);
@@ -313,6 +342,7 @@ function ubicar(desdeBoton = false) {
       return; // si el vecino ya marcó el punto en el mapa, no se lo cambiamos
     }
     obtuvoLectura = true;
+    mostrarGuiaPermiso(false);
     const precision = Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : 9999;
     if (precision < mejor) {
       mejor = precision;
@@ -323,38 +353,58 @@ function ubicar(desdeBoton = false) {
     if (precision <= 15) detener();
   };
 
-  // Se escucha el GPS y, si falla en interiores (timeout o sin señal), se intenta ubicación aproximada por red/Wi-Fi.
-  vigilante = navigator.geolocation.watchPosition(
-    alRecibirPosicion,
-    (e) => {
-      if (vigilante !== null) {
-        navigator.geolocation.clearWatch(vigilante);
-        vigilante = null;
-      }
-      if (!obtuvoLectura && (e.code === 2 || e.code === 3)) {
-        navigator.geolocation.getCurrentPosition(
-          (p) => {
-            alRecibirPosicion(p);
-            detener(true);
-          },
-          (e2) => {
-            detener(true);
-            if (!obtuvoLectura) mostrarError(e2.code);
-          },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-        );
-        return;
-      }
-      detener(true);
-      if (!obtuvoLectura) mostrarError(e.code);
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
-  );
+  // Verificar estado del permiso primero para mostrar el pre-aviso correcto
+  estadoPermisoGPS().then((estado) => {
+    if (estado === "denied") {
+      // Permiso ya bloqueado: mostrar guía de inmediato sin intentar el GPS
+      restaurarBotonReubicar();
+      cuadro.style.color = "#dc2626";
+      cuadro.textContent = "No tienes el permiso de ubicación activado.";
+      mostrarGuiaPermiso(true);
+      if (desdeBoton) aviso("Sigue los pasos de abajo para activar la ubicación, luego toca el botón otra vez.");
+      return;
+    }
 
-  const miBusqueda = vigilante;
-  relojUbicacion = setTimeout(() => {
-    if (vigilante === miBusqueda) detener();
-  }, 20000);
+    if (estado === "prompt" && desdeBoton) {
+      // Primera vez: mostrar aviso de que Chrome va a preguntar
+      cuadro.style.color = "";
+      cuadro.textContent = "⏳ Chrome te pedirá permiso ahora — toca PERMITIR para que podamos ubicarte.";
+    }
+
+    // Escucha el GPS; si falla en interiores, intenta con red/Wi-Fi como respaldo
+    vigilante = navigator.geolocation.watchPosition(
+      alRecibirPosicion,
+      (e) => {
+        if (vigilante !== null) {
+          navigator.geolocation.clearWatch(vigilante);
+          vigilante = null;
+        }
+        if (!obtuvoLectura && (e.code === 2 || e.code === 3)) {
+          // Intento de respaldo: ubicación por red/Wi-Fi (menos precisa pero disponible en interiores)
+          navigator.geolocation.getCurrentPosition(
+            (p) => {
+              alRecibirPosicion(p);
+              detener(true);
+            },
+            (e2) => {
+              detener(true);
+              if (!obtuvoLectura) mostrarError(e2.code);
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+          );
+          return;
+        }
+        detener(true);
+        if (!obtuvoLectura) mostrarError(e.code);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
+    );
+
+    const miBusqueda = vigilante;
+    relojUbicacion = setTimeout(() => {
+      if (vigilante === miBusqueda) detener();
+    }, 20000);
+  });
 }
 
 $("reubicar").onclick = () => {
