@@ -2,9 +2,11 @@ import {
   usuarioActual, cerrarSesion,
   listarPendientes, contarVecinos, aprobarVecino, rechazarVecino,
   escucharReportes, despacharUnidad, resolverReporte, marcarFalsaAlarma,
-  listarVecinos, suspenderVecino, reactivarVecino, designarRespondedor, quitarRespondedor, restablecerClave,
+  listarVecinos, suspenderVecino, reactivarVecino, designarRespondedor, quitarRespondedor, restablecerClave, lugaresFrecuentes, agregarLugar, quitarLugar,
 } from "./backend.js";
 import { gravedadDe } from "./gravedad.js";
+import { confirmar, avisar } from "./dialogo.js";
+import { urlPunto, urlRuta } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -14,6 +16,8 @@ let mapa = null;
 let mapaAjustado = false;
 const marcadores = new Map();
 const vivos = new Map(); // ubicación en vivo de quien reportó
+let puntoLugar = null;  // punto que el operador tocó en el mapa para registrar un lugar
+let marcaLugar = null;
 let audio = null;
 let sonidoActivo = false;
 const conocidas = new Set();
@@ -26,7 +30,7 @@ if (!yo || yo.rol !== "admin") {
 } else {
   $("operador").textContent = yo.nombre;
   $("salir").onclick = async () => {
-    if (!confirm("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.")) return;
+    if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
     await cerrarSesion();
     location.replace("ingresar.html");
   };
@@ -91,6 +95,7 @@ async function pintar() {
   $("vacio").hidden = pendientes.length > 0;
   const vecinos = await listarVecinos();
   $("vecinos").replaceChildren(...vecinos.map(tarjetaGestion));
+  await pintarLugares();
 }
 
 function tarjetaGestion(v) {
@@ -183,6 +188,13 @@ function tarjetaAlerta(r) {
   quien.textContent = `Reportó ${r.usuarioNombre}, ${cuando(r.creadoEn)}`;
   li.append(cabecera, quien);
 
+  if (r.lugar) {
+    const sitio = document.createElement("p");
+    sitio.className = "font-semibold";
+    sitio.textContent = `Lugar: ${r.lugar}`;
+    li.append(sitio);
+  }
+
   if (r.ultimoCambioPor) {
     const accion = document.createElement("p");
     accion.className = "text-sm text-[var(--maiz)]";
@@ -246,18 +258,28 @@ function tarjetaAlerta(r) {
     const fila = document.createElement("div");
     fila.className = "flex flex-wrap items-center gap-3";
     const enlace = document.createElement("a");
-    enlace.href = `https://www.google.com/maps?q=${r.lat},${r.lng}`;
+    enlace.href = urlPunto(r.lat, r.lng);
     enlace.target = "_blank";
     enlace.rel = "noopener";
     enlace.className = "underline text-[var(--maiz)] font-semibold";
     enlace.textContent = "Abrir en Google Maps";
-    fila.append(boton("Ver en el mapa de arriba", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => enfocarEnMapa(r)), enlace);
+    const ruta = document.createElement("a");
+    ruta.href = urlRuta(r.lat, r.lng);
+    ruta.target = "_blank";
+    ruta.rel = "noopener";
+    ruta.className = "underline text-[var(--maiz)] font-semibold";
+    ruta.textContent = "Cómo llegar";
+    fila.append(boton("Ver en el mapa de arriba", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => enfocarEnMapa(r)), enlace, ruta);
     lugar.append(fila);
     const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
     const detalle = document.createElement("p");
     detalle.className = imprecisa ? "font-semibold text-red-300" : "text-green-100/80";
     detalle.textContent = textoPrecision(r) + (imprecisa ? ". Ubicación aproximada: confirma el lugar por teléfono." : "");
     lugar.append(detalle);
+    const coordenadas = document.createElement("p");
+    coordenadas.className = "text-xs text-green-100/70";
+    coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
+    lugar.append(coordenadas);
   } else {
     const sin = document.createElement("p");
     sin.className = "font-semibold text-red-300";
@@ -321,6 +343,7 @@ function iniciarMapa() {
     maxZoom: 19,
     attribution: "&copy; OpenStreetMap",
   }).addTo(mapa);
+  mapa.on("click", elegirPuntoLugar);
 }
 
 function colorMapa(r) {
@@ -487,8 +510,9 @@ function avisarNuevas(lista) {
 
 function textoWhatsApp(r) {
   const detalle = r.texto ? `\n${r.texto}` : "";
-  const lugar = r.lat != null ? `\nUbicación: https://www.google.com/maps?q=${r.lat},${r.lng}` : "";
-  const mensaje = `ALERTA ${r.tipo.toUpperCase()} (${cuando(r.creadoEn)})${detalle}${lugar}`;
+  const lugar = r.lat != null ? `\nUbicación: ${urlPunto(r.lat, r.lng)}` : "";
+  const sitio = r.lugar ? `\nLugar: ${r.lugar}` : "";
+  const mensaje = `ALERTA ${r.tipo.toUpperCase()} (${cuando(r.creadoEn)})${sitio}${detalle}${lugar}`;
   return `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
 }
 
@@ -502,7 +526,7 @@ function enfocarVivo(r) {
 /* ---------- Restablecer la contraseña de un vecino ---------- */
 
 async function restablecer(v) {
-  if (!confirm(`¿Restablecer la contraseña de ${v.nombre}? La contraseña actual dejará de funcionar.`)) return;
+  if (!(await confirmar(`¿Restablecer la contraseña de ${v.nombre}? La contraseña actual dejará de funcionar.`, { si: "Sí, restablecer" }))) return;
   try {
     const clave = await restablecerClave(v.id);
     $("dlg-nombre").textContent = `${v.nombre}, DNI ${v.dni}, celular ${v.celular}`;
@@ -514,6 +538,91 @@ async function restablecer(v) {
     };
     $("dlg-clave").showModal();
   } catch (err) {
-    alert(err.message);
+    await avisar(err.message);
   }
 }
+
+/* ---------- Lugares conocidos: el serenazgo los registra una vez ---------- */
+
+function elegirPuntoLugar(e) {
+  puntoLugar = { lat: e.latlng.lat, lng: e.latlng.lng };
+  marcaLugar?.remove();
+  marcaLugar = L.circleMarker([puntoLugar.lat, puntoLugar.lng], { radius: 10, weight: 3, color: "#ffffff", fillColor: "#a855f7", fillOpacity: 1 }).addTo(mapa);
+  $("lugar-punto").textContent = `Punto elegido en el mapa: ${puntoLugar.lat.toFixed(6)}, ${puntoLugar.lng.toFixed(6)}`;
+}
+
+// Entiende coordenadas pegadas desde Google Maps, por ejemplo: -12.015200, -75.280200
+function leerCoordenadas(texto) {
+  const m = texto.match(/(-?\d{1,3}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
+async function pintarLugares() {
+  let lista = [];
+  try {
+    lista = await lugaresFrecuentes();
+  } catch {
+    $("lugares-lista").textContent = "Falta ejecutar mejoras_9.sql en Supabase para usar los lugares conocidos.";
+    return;
+  }
+  $("lugares-lista").replaceChildren(...lista.map(tarjetaLugar));
+}
+
+function tarjetaLugar(l) {
+  const li = document.createElement("li");
+  li.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#13241b] border border-[#1f3a2b] p-3";
+  const datos = document.createElement("div");
+  const nombre = document.createElement("p");
+  nombre.className = "font-semibold";
+  nombre.textContent = l.nombre;
+  const coordenadas = document.createElement("p");
+  coordenadas.className = "text-xs text-green-100/70";
+  coordenadas.textContent = `${Number(l.lat).toFixed(6)}, ${Number(l.lng).toFixed(6)}`;
+  datos.append(nombre, coordenadas);
+  const acciones = document.createElement("div");
+  acciones.className = "flex gap-2";
+  acciones.append(
+    boton("Ver en el mapa", "border border-green-200/50 hover:bg-white/10", () => {
+      $("mapa").scrollIntoView({ behavior: "smooth", block: "center" });
+      mapa?.flyTo([l.lat, l.lng], 18);
+    }),
+    boton("Quitar", "border border-green-200/50 hover:bg-white/10", async () => {
+      if (!(await confirmar(`¿Quitar "${l.nombre}" de la lista? Los reportes que ya lo usaron no se borran.`, { si: "Sí, quitar" }))) return;
+      try {
+        await quitarLugar(l.id);
+        await pintarLugares();
+      } catch (err) {
+        await avisar(err.message);
+      }
+    }),
+  );
+  li.append(datos, acciones);
+  return li;
+}
+
+$("lugar-guardar").onclick = async () => {
+  const nombre = $("lugar-nombre").value.trim();
+  const escritas = $("lugar-coords").value.trim();
+  const delTexto = escritas ? leerCoordenadas(escritas) : null;
+  if (escritas && !delTexto) {
+    return avisar("No entendí las coordenadas. Cópialas de Google Maps, por ejemplo: -12.015200, -75.280200");
+  }
+  const punto = delTexto || puntoLugar;
+  if (!nombre) return avisar("Escribe el nombre del lugar.");
+  if (!punto) return avisar("Toca en el mapa de arriba donde está el lugar, o pega sus coordenadas.");
+  try {
+    await agregarLugar({ nombre, lat: punto.lat, lng: punto.lng });
+    $("lugar-nombre").value = "";
+    $("lugar-coords").value = "";
+    marcaLugar?.remove();
+    marcaLugar = null;
+    puntoLugar = null;
+    $("lugar-punto").textContent = "Lugar guardado. Ya pueden elegirlo los vecinos.";
+    await pintarLugares();
+  } catch (err) {
+    await avisar(err.message);
+  }
+};

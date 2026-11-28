@@ -9,7 +9,7 @@ const SUPABASE_URL = "https://kxihtlcrdofsljhtpmxb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cnlup8qfynRB3LcmEX6Mlg_kIlQf7tk";
 const BUCKET = "evidencias";
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { detectSessionInUrl: false } });
 
 function traducir(error) {
   const m = (error?.message || "").toLowerCase();
@@ -74,26 +74,98 @@ export async function iniciarSesion(usuario, clave) {
     };
     throw new Error(mensajes[perfil?.estado] || "Tu cuenta espera la aprobación del serenazgo.");
   }
+  guardarPerfil(data.user.id, perfil); // la pantalla siguiente se abre sin volver a consultarlo
   return { id: data.user.id, nombre: perfil.nombre, rol: perfil.rol, debeCambiarClave: Boolean(perfil.debe_cambiar_clave) };
 }
 
 export async function cerrarSesion() {
+  const espera = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
   // Se recuerda el último usuario en este equipo: al volver solo tendrá que escribir su contraseña
   try {
-    const { data } = await supabase.auth.getSession();
-    const correo = data.session?.user?.email || "";
+    const sesion = await Promise.race([supabase.auth.getSession(), espera(1500)]);
+    const correo = sesion?.data?.session?.user?.email || "";
     const dni = correo.match(/^(\d{8})@/)?.[1];
     if (correo) localStorage.setItem("as_ultimo_usuario", dni || correo);
   } catch { /* sin almacenamiento */ }
-  await supabase.auth.signOut();
+
+  // Se intenta cerrar también en el servidor, pero sin quedarse esperando si la conexión es mala
+  await Promise.race([supabase.auth.signOut().catch(() => {}), espera(3000)]);
+
+  // Pase lo que pase con la red, se borra la sesión de este celular: así "Salir" siempre sale
+  borrarSesionLocal();
+}
+
+/* ---------- Perfil guardado en el equipo: abrir la app sin esperar a la red ---------- */
+
+const CLAVE_PERFIL = "as_perfil";
+const VIGENCIA_PERFIL = 12 * 60 * 60 * 1000; // 12 horas
+
+function perfilGuardado(id) {
+  try {
+    const p = JSON.parse(localStorage.getItem(CLAVE_PERFIL) || "null");
+    return p && p.id === id && Date.now() - p.t < VIGENCIA_PERFIL ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarPerfil(id, perfil) {
+  try {
+    localStorage.setItem(CLAVE_PERFIL, JSON.stringify({
+      id, nombre: perfil.nombre, rol: perfil.rol, debe: Boolean(perfil.debe_cambiar_clave), t: Date.now(),
+    }));
+    localStorage.setItem("as_rol", perfil.rol); // lo usa el login para pasar directo a la pantalla de la persona
+  } catch { /* sin almacenamiento */ }
+}
+
+function olvidarPerfil() {
+  try {
+    localStorage.removeItem(CLAVE_PERFIL);
+    localStorage.removeItem("as_rol");
+  } catch { /* sin almacenamiento */ }
+}
+
+function borrarSesionLocal() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch { /* sin almacenamiento */ }
+  olvidarPerfil();
+}
+
+// Confirma en segundo plano que la cuenta sigue aprobada; si ya no lo está, saca a la persona
+async function verificarPerfil(id) {
+  const perfil = await leerPerfil(id);
+  if (!perfil) return; // sin conexión o sin datos: no se hace nada
+  if (perfil.estado === "aprobado") {
+    guardarPerfil(id, perfil);
+    return;
+  }
+  borrarSesionLocal();
+  location.replace("ingresar.html");
 }
 
 export async function usuarioActual() {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
-  if (!user) return null;
+  if (!user) {
+    olvidarPerfil();
+    return null;
+  }
+  const guardado = perfilGuardado(user.id);
+  if (guardado) {
+    verificarPerfil(user.id).catch(() => {}); // se confirma sin hacer esperar a la persona
+    return { id: user.id, nombre: guardado.nombre, rol: guardado.rol, debeCambiarClave: guardado.debe };
+  }
   const perfil = await leerPerfil(user.id);
-  if (!perfil || perfil.estado !== "aprobado") return null;
+  if (!perfil) return null;
+  if (perfil.estado !== "aprobado") {
+    borrarSesionLocal();
+    return null;
+  }
+  guardarPerfil(user.id, perfil);
   return { id: user.id, nombre: perfil.nombre, rol: perfil.rol, debeCambiarClave: Boolean(perfil.debe_cambiar_clave) };
 }
 
@@ -144,7 +216,7 @@ export const reactivarVecino = (id) => cambiarEstadoVecino(id, "aprobado");
 
 /* ---------- Reportes ---------- */
 
-export async function enviarReporte({ tipo, texto, foto, lat, lng, precision, manual, enPeligro }) {
+export async function enviarReporte({ tipo, texto, foto, lat, lng, precision, manual, enPeligro, lugar }) {
   const u = await usuarioActual();
   if (!u) throw new Error("Tu sesión terminó. Vuelve a ingresar.");
 
@@ -161,12 +233,13 @@ export async function enviarReporte({ tipo, texto, foto, lat, lng, precision, ma
     precision_m: precision ?? null,
     ubicacion_manual: Boolean(manual),
     en_peligro: Boolean(enPeligro),
+    lugar: lugar || null,
   };
   let { data, error } = await supabase.from("reportes").insert(fila).select("id").single();
   // Si la base de datos aún no tiene las columnas nuevas, se reintenta sin ellas
-  if (error && /precision_m|ubicacion_manual|en_peligro/.test(error.message)) {
+  if (error && /precision_m|ubicacion_manual|en_peligro|lugar/.test(error.message)) {
     console.warn("Falta ejecutar un script de mejoras en Supabase: el reporte se envía sin los datos nuevos.");
-    const { precision_m, ubicacion_manual, en_peligro, ...basica } = fila;
+    const { precision_m, ubicacion_manual, en_peligro, lugar: _lugar, ...basica } = fila;
     ({ data, error } = await supabase.from("reportes").insert(basica).select("id").single());
   }
   if (error) fallar(error);
@@ -216,6 +289,7 @@ async function recargar() {
     usuarioSector: r.perfiles?.sector ?? null,
     gravedad: r.gravedad ?? "medio",
     grupo: r.grupo ?? null,
+    lugar: r.lugar ?? null,
     enPeligro: r.en_peligro ?? false,
     vivo: vivoDe(r.ubicaciones_vivas),
     precisionM: r.precision_m ?? null,
@@ -347,6 +421,7 @@ export async function cambiarClave(nueva) {
   const { error } = await supabase.auth.updateUser({ password: nueva });
   if (error) fallar(error);
   await supabase.rpc("clave_cambiada");
+  olvidarPerfil(); // para que se vuelva a leer sin la marca de "debe cambiar su contraseña"
 }
 
 /* ---------- Completar un reporte ya enviado (foto y descripción, después de enviar) ---------- */
@@ -367,4 +442,27 @@ export async function agregarDetalle(idReporte, { texto, foto }) {
     p_reporte: idReporte, p_texto: texto ?? null, p_foto_path: foto_path,
   });
   if (error) fallar(error);
+}
+
+/* ---------- Lugares conocidos (los registra el serenazgo; los vecinos los eligen al reportar) ---------- */
+
+export async function lugaresFrecuentes() {
+  const { data, error } = await supabase
+    .from("lugares_frecuentes")
+    .select("id, nombre, lat, lng")
+    .eq("activo", true)
+    .order("nombre");
+  if (error) fallar(error);
+  return data;
+}
+
+export async function agregarLugar({ nombre, lat, lng }) {
+  const { error } = await supabase.from("lugares_frecuentes").insert({ nombre, lat, lng });
+  if (error) fallar(error);
+}
+
+export async function quitarLugar(id) {
+  const { data, error } = await supabase.from("lugares_frecuentes").update({ activo: false }).eq("id", id).select("id");
+  if (error) fallar(error);
+  if (!data?.length) throw new Error("No tienes permiso para quitar este lugar.");
 }

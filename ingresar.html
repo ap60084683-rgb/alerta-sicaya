@@ -3,10 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.dataset.tema = (function () { try { return localStorage.getItem("as_tema") === "noche" ? "noche" : "dia"; } catch (e) { return "dia"; } })();</script>
+  <script>
+    // Si ya hay una sesión en este equipo, se pasa directo a la pantalla de la persona,
+    // sin esperar a que cargue todo el login. La pantalla de destino vuelve a confirmar la sesión.
+    (function () {
+      try {
+        var rol = localStorage.getItem("as_rol");
+        var hayToken = Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); });
+        var ultimo = Number(sessionStorage.getItem("as_atajo") || 0);
+        if (rol && hayToken && Date.now() - ultimo > 10000) { // el plazo evita dar vueltas si la sesión ya no sirve
+          sessionStorage.setItem("as_atajo", String(Date.now()));
+          location.replace(rol === "admin" ? "panel.html" : rol === "respondedor" ? "comunidad.html" : "reporte.html");
+        }
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
   <title>Ingresar - Alerta Sicaya</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://kxihtlcrdofsljhtpmxb.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap"></noscript>
   <link rel="preload" as="image" href="img/hero.webp">
   <link rel="stylesheet" href="css/tailwind.css">
   <link rel="stylesheet" href="css/estilos.css">
@@ -58,6 +77,11 @@
     <section class="entrada mx-auto w-full max-w-md rounded-3xl border border-white/25 bg-white/10 p-7 shadow-2xl backdrop-blur-xl">
       <h2 class="titulo text-center text-3xl font-extrabold leading-tight">¡Hola!<br>Bienvenido</h2>
 
+      <div id="sesion-abierta" class="mt-4 rounded-xl bg-green-100 p-3 text-sm text-green-900" hidden>
+        <p>Entrando como <strong id="sesion-nombre"></strong>...</p>
+        <button type="button" id="sesion-cambiar" class="mt-2 rounded-lg border-2 border-[var(--verde)] bg-white px-3 py-2 font-semibold text-[var(--verde)]">No soy yo: entrar con otra cuenta</button>
+      </div>
+
       <div role="tablist" class="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-black/25 p-1 text-white/80">
         <button id="tab-ingresar" role="tab" aria-selected="true" class="rounded-lg py-2.5 font-semibold">Ingresar</button>
         <button id="tab-registro" role="tab" aria-selected="false" class="rounded-lg py-2.5 font-semibold">Crear cuenta</button>
@@ -70,6 +94,10 @@
           <input id="in-correo" type="text" inputmode="numeric" required autocomplete="username" class="campo !text-base text-[var(--texto)]" placeholder="8 números">
           <span class="text-xs text-green-100">Si eres operador del serenazgo, puedes escribir tu correo.</span>
         </label>
+        <p id="recordado" class="rounded-lg bg-black/25 px-3 py-2 text-sm" hidden>
+          Último ingreso en este celular: <span id="recordado-valor" class="font-semibold"></span>.
+          <button type="button" id="no-soy-yo" class="font-semibold text-white underline">No soy yo</button>
+        </p>
         <label class="flex flex-col gap-1 text-sm font-medium">Contraseña
           <span class="relative">
             <input id="in-clave" type="password" required autocomplete="current-password" class="campo !pr-20 !text-base text-[var(--texto)]">
@@ -77,7 +105,7 @@
           </span>
         </label>
         <button type="button" id="olvide" class="self-end text-sm text-green-100 underline hover:text-white">¿Olvidaste tu contraseña?</button>
-        <button type="submit" class="rounded-xl bg-white py-3.5 font-semibold text-[var(--verde)] hover:bg-green-50">Ingresar</button>
+        <button id="btn-ingresar" type="submit" class="rounded-xl bg-white py-3.5 font-semibold text-[var(--verde)] hover:bg-green-50">Ingresar</button>
         <p class="rounded-lg bg-black/25 px-3 py-2 text-center text-sm">¿Emergencia ahora? Llama al <a href="tel:105" class="font-bold text-[var(--maiz)] underline">105</a></p>
         <p class="text-center text-sm text-green-100">¿No tienes cuenta? <button type="button" data-ir="registro" class="font-semibold text-white underline">Crear cuenta</button></p>
       </form>
@@ -104,7 +132,12 @@
           </select>
         </label>
         <label class="flex flex-col gap-1 text-sm font-medium">Fecha de nacimiento
-          <input id="rg-nacimiento" type="date" required class="campo !text-base text-[var(--texto)]">
+          <span class="relative">
+            <input id="rg-nac-texto" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" required placeholder="día/mes/año" class="campo !pr-28 !text-base text-[var(--texto)]">
+            <button type="button" id="rg-nac-calendario" class="absolute inset-y-0 right-3 text-sm font-semibold text-[var(--verde)]">Calendario</button>
+          </span>
+          <input id="rg-nacimiento" type="hidden">
+          <span class="text-xs text-green-100">Escríbela con números, por ejemplo 15/06/1985, o usa el calendario.</span>
         </label>
         <fieldset id="bloque-tutor" class="flex flex-col gap-4 rounded-xl border border-[var(--maiz)]/60 p-4" hidden>
           <legend class="px-2 text-sm font-semibold text-[var(--maiz)]">Adulto responsable</legend>
@@ -126,7 +159,7 @@
           <input id="rg-acepto" type="checkbox" required class="mt-1 h-5 w-5 accent-[var(--maiz)]">
           <span>Acepto que el serenazgo use mis datos (nombre, DNI, celular, fotos y ubicación) solo para atender emergencias en Sicaya.</span>
         </label>
-        <button type="submit" class="rounded-xl bg-[var(--maiz)] py-3.5 font-semibold text-[var(--texto)] hover:brightness-105">Enviar solicitud</button>
+        <button id="btn-registro" type="submit" class="rounded-xl bg-[var(--maiz)] py-3.5 font-semibold text-[var(--texto)] hover:brightness-105">Enviar solicitud</button>
         <p class="text-center text-sm text-green-100">El serenazgo revisará tu solicitud antes de que puedas reportar.</p>
         <p class="text-center text-sm text-green-100">¿Ya tienes cuenta? <button type="button" data-ir="ingresar" class="font-semibold text-white underline">Ingresar</button></p>
       </form>

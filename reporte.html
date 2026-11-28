@@ -7,7 +7,10 @@
   <title>Reportar un incidente - Alerta Sicaya</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://kxihtlcrdofsljhtpmxb.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap"></noscript>
   <link rel="stylesheet" href="css/tailwind.css">
   <link rel="stylesheet" href="css/estilos.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
@@ -67,6 +70,9 @@
       <!-- PASO 2: dónde ocurre -->
       <section id="paso-2" class="flex flex-col gap-3" hidden>
         <h2 class="titulo text-2xl font-extrabold">¿Dónde ocurre?</h2>
+        <label id="lugares-caja" class="flex flex-col gap-1 text-base font-semibold" hidden>¿Ocurre en un lugar conocido?
+          <select id="lugares" class="campo"><option value="">Elegir de la lista...</option></select>
+        </label>
         <p id="ubicacion" class="text-base">Buscando tu ubicación...</p>
         <div id="mapa-reporte" class="relative z-0 h-72 w-full overflow-hidden rounded-xl border-2 border-[#cbd5c8]"></div>
         <button type="button" id="reubicar" class="rounded-xl border-2 border-[var(--verde)] bg-white py-3 text-base font-semibold text-[var(--verde)]">Estoy aquí: buscar mi ubicación otra vez</button>

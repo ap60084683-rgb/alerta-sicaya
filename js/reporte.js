@@ -1,7 +1,8 @@
 import {
-  usuarioActual, cerrarSesion, enviarReporte, agregarDetalle, tiposIncidente, actualizarUbicacionViva,
+  usuarioActual, cerrarSesion, enviarReporte, agregarDetalle, tiposIncidente, actualizarUbicacionViva, lugaresFrecuentes,
 } from "./backend.js";
 import { gravedadDe } from "./gravedad.js";
+import { confirmar } from "./dialogo.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -16,6 +17,7 @@ const GRUPOS = {
 };
 let paso = 1;
 let catalogo = [];
+let lugares = [];     // lugares conocidos que registró el serenazgo
 let tipo = null;        // incidente elegido
 let enPeligro = null;   // true, false o null (sin responder)
 let foto = null;        // foto comprimida (data URL), se envía después del reporte
@@ -26,6 +28,7 @@ let mapa = null;
 let pin = null;
 let circulo = null;
 let vigilante = null;
+let relojUbicacion = null;
 let seguimiento = null; // ubicación en vivo: { id, vigilante, ultimo, bloqueo }
 
 if (!yo) {
@@ -38,13 +41,14 @@ if (!yo) {
   $("vecino").textContent = yo.nombre;
   if (yo.rol === "respondedor") $("ir-comunidad").hidden = false;
   $("salir").onclick = async () => {
-    if (!confirm("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.")) return;
+    if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
     await cerrarSesion();
     location.replace("ingresar.html");
   };
   iniciarMapa();
   ubicar();
   cargarCatalogo();
+  cargarLugares();
   marcarPeligro(null);
   mostrarPaso(1);
 }
@@ -86,8 +90,10 @@ function mostrarPaso(n) {
 
 $("atras").onclick = () => mostrarPaso(paso === 3 ? 2 : 1);
 
-$("siguiente").onclick = () => {
-  if (!pos && !confirm("No marcaste el lugar del incidente. ¿Continuar sin ubicación?")) return;
+$("siguiente").onclick = async () => {
+  if (!pos && !(await confirmar("No marcaste el lugar del incidente. ¿Continuar sin ubicación?", { si: "Continuar" }))) return;
+  if (pos && !pos.manual && pos.precision > 100 &&
+      !(await confirmar(`Tu ubicación es aproximada (unos ${pos.precision} metros de error). Para que lleguen al lugar exacto, toca en el mapa donde ocurre.`, { si: "Enviar así", no: "Marcar en el mapa" }))) return;
   mostrarPaso(3);
 };
 
@@ -178,8 +184,8 @@ function limpiarPin() {
   circulo = null;
 }
 
-function colocarPin(lat, lng, manual, precision) {
-  pos = { lat, lng, manual, precision };
+function colocarPin(lat, lng, manual, precision, lugar = null) {
+  pos = { lat, lng, manual, precision, lugar };
   if (mapa) {
     if (!pin) {
       pin = L.marker([lat, lng], {
@@ -199,51 +205,163 @@ function colocarPin(lat, lng, manual, precision) {
       circulo = L.circle([lat, lng], { radius: precision, color: "#14532d", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(mapa);
     }
   }
-  $("ubicacion").textContent = manual
-    ? "Marcaste el punto en el mapa. Puedes arrastrar el pin para ajustarlo."
-    : `Ubicación por GPS, precisión de unos ${precision} metros. Si no es exacta, toca el mapa o arrastra el pin.`;
+  pintarUbicacion();
 }
 
-function ubicar() {
-  $("ubicacion").textContent = "Buscando tu ubicación...";
-  if (!navigator.geolocation) {
-    $("ubicacion").textContent = "Este navegador no permite obtener la ubicación. Toca el mapa para marcar el lugar.";
+// Explica con palabras sencillas qué tan exacta es la ubicación
+function pintarUbicacion() {
+  if (!pos) return;
+  const cuadro = $("ubicacion");
+  const buscando = vigilante !== null && !pos.manual;
+  let texto;
+  let aproximada = false;
+  if (pos.lugar) {
+    texto = `Lugar elegido: ${pos.lugar}. Puedes arrastrar el pin si necesitas ajustarlo.`;
+  } else if (pos.manual) {
+    texto = "Marcaste el punto en el mapa. Puedes arrastrar el pin para ajustarlo.";
+  } else if (pos.precision <= 20) {
+    texto = `Ubicación muy precisa (unos ${pos.precision} metros).`;
+  } else if (pos.precision <= 100) {
+    texto = `Ubicación buena (unos ${pos.precision} metros). Si no es exacta, toca el mapa o arrastra el pin.`;
+  } else {
+    aproximada = true;
+    texto = `Ubicación aproximada (unos ${pos.precision} metros). Sal a un lugar abierto, activa el GPS y elige ubicación "precisa", o toca el mapa donde ocurre.`;
+  }
+  cuadro.textContent = texto + (buscando ? " Mejorando la precisión..." : "");
+  cuadro.style.color = aproximada ? "#dc2626" : "";
+}
+
+function restaurarBotonReubicar() {
+  const boton = $("reubicar");
+  if (!boton) return;
+  boton.disabled = false;
+  boton.textContent = "Estoy aquí: buscar mi ubicación otra vez";
+}
+
+function ubicar(desdeBoton = false) {
+  const cuadro = $("ubicacion");
+  cuadro.style.color = "";
+  cuadro.textContent = "Buscando tu ubicación...";
+  if (desdeBoton) aviso("");
+
+  const mostrarError = (codigo) => {
+    const mensajes = {
+      1: 'No diste permiso de ubicación. Actívalo en los ajustes del navegador o teléfono y pulsa "Estoy aquí", o toca el mapa.',
+      2: 'El GPS no está disponible ahora. Activa la ubicación del teléfono o toca el mapa para marcar el lugar.',
+      3: 'Tardó demasiado en encontrar tu ubicación. Sal a un lugar abierto o toca el mapa para marcar el lugar.',
+    };
+    const msg = mensajes[codigo] || 'No se pudo obtener la ubicación. Pulsa "Estoy aquí" para reintentar, o toca el mapa.';
+    cuadro.style.color = "#dc2626";
+    cuadro.textContent = msg;
+    if (desdeBoton) aviso(msg);
+  };
+
+  if (!window.isSecureContext) {
+    restaurarBotonReubicar();
+    const msg = "La ubicación en el teléfono solo funciona con HTTPS. Toca el mapa para marcar el lugar.";
+    cuadro.style.color = "#dc2626";
+    cuadro.textContent = msg;
+    if (desdeBoton) aviso(msg);
     return;
   }
-  if (vigilante !== null) navigator.geolocation.clearWatch(vigilante);
-  let mejor = Infinity;
-  const detener = () => {
-    if (vigilante !== null) navigator.geolocation.clearWatch(vigilante);
+
+  if (!navigator.geolocation) {
+    restaurarBotonReubicar();
+    const msg = "Este navegador no permite obtener la ubicación. Toca el mapa para marcar el lugar.";
+    cuadro.textContent = msg;
+    if (desdeBoton) aviso(msg);
+    return;
+  }
+
+  if (relojUbicacion !== null) {
+    clearTimeout(relojUbicacion);
+    relojUbicacion = null;
+  }
+  if (vigilante !== null) {
+    navigator.geolocation.clearWatch(vigilante);
     vigilante = null;
+  }
+
+  if (desdeBoton) {
+    $("reubicar").disabled = true;
+    $("reubicar").textContent = "Buscando tu ubicación...";
+  }
+
+  let mejor = Infinity;
+  let obtuvoLectura = false;
+
+  const detener = (silencioso = false) => {
+    if (relojUbicacion !== null) {
+      clearTimeout(relojUbicacion);
+      relojUbicacion = null;
+    }
+    if (vigilante !== null) {
+      navigator.geolocation.clearWatch(vigilante);
+      vigilante = null;
+    }
+    restaurarBotonReubicar();
+    if (pos) {
+      pintarUbicacion();
+    } else if (!silencioso) {
+      mostrarError(3);
+    }
   };
-  // Se escucha el GPS unos segundos y se queda con la lectura más precisa
+
+  const alRecibirPosicion = (p) => {
+    if (pos?.manual) {
+      detener(true);
+      return; // si el vecino ya marcó el punto en el mapa, no se lo cambiamos
+    }
+    obtuvoLectura = true;
+    const precision = Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : 9999;
+    if (precision < mejor) {
+      mejor = precision;
+      colocarPin(p.coords.latitude, p.coords.longitude, false, precision);
+      mapa?.setView([p.coords.latitude, p.coords.longitude], 18);
+    }
+    if (desdeBoton) aviso("");
+    if (precision <= 15) detener();
+  };
+
+  // Se escucha el GPS y, si falla en interiores (timeout o sin señal), se intenta ubicación aproximada por red/Wi-Fi.
   vigilante = navigator.geolocation.watchPosition(
-    (p) => {
-      if (pos?.manual) return; // si el vecino ya marcó el punto, no se lo cambiamos
-      const precision = Math.round(p.coords.accuracy);
-      if (precision < mejor) {
-        mejor = precision;
-        colocarPin(p.coords.latitude, p.coords.longitude, false, precision);
-        mapa?.setView([p.coords.latitude, p.coords.longitude], 18);
-      }
-      if (precision <= 15) detener();
-    },
+    alRecibirPosicion,
     (e) => {
-      detener();
-      if (pos) return; // ya hay un punto marcado
-      $("ubicacion").textContent = e.code === 1
-        ? 'No diste permiso de ubicación. Actívalo en el navegador y pulsa "Estoy aquí", o toca el mapa para marcar el lugar.'
-        : 'No se pudo obtener la ubicación. Pulsa "Estoy aquí" para reintentar, o toca el mapa para marcar el lugar.';
+      if (vigilante !== null) {
+        navigator.geolocation.clearWatch(vigilante);
+        vigilante = null;
+      }
+      if (!obtuvoLectura && (e.code === 2 || e.code === 3)) {
+        navigator.geolocation.getCurrentPosition(
+          (p) => {
+            alRecibirPosicion(p);
+            detener(true);
+          },
+          (e2) => {
+            detener(true);
+            if (!obtuvoLectura) mostrarError(e2.code);
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+        );
+        return;
+      }
+      detener(true);
+      if (!obtuvoLectura) mostrarError(e.code);
     },
-    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
   );
-  setTimeout(detener, 15000);
+
+  const miBusqueda = vigilante;
+  relojUbicacion = setTimeout(() => {
+    if (vigilante === miBusqueda) detener();
+  }, 20000);
 }
 
 $("reubicar").onclick = () => {
+  $("lugares").value = "";
   pos = null;
   limpiarPin();
-  ubicar();
+  ubicar(true);
 };
 
 /* ---------- Paso 3: lo único que falta para enviar ---------- */
@@ -289,6 +407,7 @@ $("form").onsubmit = async (e) => {
       lng: pos ? pos.lng : null,
       precision: pos ? pos.precision : null,
       manual: pos ? pos.manual : false,
+      lugar: pos ? pos.lugar : null,
       enPeligro,
     });
     resumenEnvio = `Tu reporte de "${tipo.nombre}" llegó al serenazgo el ${new Date().toLocaleString("es-PE")}.` +
@@ -436,8 +555,8 @@ $("vivo-parar").onclick = () => detenerSeguimiento(false);
 
 /* ---------- Enviar otro reporte ---------- */
 
-$("otro").onclick = () => {
-  if (seguimiento && !confirm("Si envías otro reporte dejarás de compartir tu ubicación del anterior. ¿Continuar?")) return;
+$("otro").onclick = async () => {
+  if (seguimiento && !(await confirmar("Si envías otro reporte dejarás de compartir tu ubicación del anterior. ¿Continuar?", { si: "Continuar" }))) return;
   detenerSeguimiento(false);
   $("form").reset();
   tipo = null;
@@ -460,4 +579,29 @@ $("otro").onclick = () => {
   marcarPeligro(null);
   mostrarPaso(1);
   ubicar();
+};
+
+/* ---------- Lugares conocidos: elegir uno deja el punto exacto ---------- */
+
+async function cargarLugares() {
+  try {
+    lugares = await lugaresFrecuentes();
+  } catch {
+    return; // si aún no existe la lista, el reporte funciona igual
+  }
+  if (!lugares.length) return;
+  $("lugares").append(...lugares.map((l) => {
+    const opcion = document.createElement("option");
+    opcion.value = l.id;
+    opcion.textContent = l.nombre;
+    return opcion;
+  }));
+  $("lugares-caja").hidden = false;
+}
+
+$("lugares").onchange = () => {
+  const lugar = lugares.find((l) => l.id === $("lugares").value);
+  if (!lugar) return;
+  colocarPin(lugar.lat, lugar.lng, true, null, lugar.nombre);
+  mapa?.setView([lugar.lat, lugar.lng], 18);
 };

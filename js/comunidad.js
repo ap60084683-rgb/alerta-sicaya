@@ -1,6 +1,8 @@
 import { usuarioActual, cerrarSesion, alertasComunidad, responderAlerta } from "./backend.js";
 import { alternarSonido, sonar } from "./alarma.js";
 import { gravedadDe } from "./gravedad.js";
+import { confirmar } from "./dialogo.js";
+import { urlRuta } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -24,7 +26,7 @@ if (!yo) {
 function iniciar() {
   $("nombre").textContent = yo.nombre;
   $("salir").onclick = async () => {
-    if (!confirm("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.")) return;
+    if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
     await cerrarSesion();
     location.replace("ingresar.html");
   };
@@ -113,7 +115,7 @@ function tarjeta(r) {
 
   if (r.lat != null && r.lng != null) {
     const como = document.createElement("a");
-    como.href = `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`;
+    como.href = urlRuta(r.lat, r.lng);
     como.target = "_blank";
     como.rel = "noopener";
     como.className = "self-start text-sm font-semibold text-[var(--maiz)] underline";

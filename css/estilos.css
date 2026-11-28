@@ -119,3 +119,12 @@ html[data-tema="noche"] body[data-temable] .leaflet-tile { filter: brightness(0.
 /* Las zonas que ya son oscuras (menú y portada) no se tocan */
 html[data-tema="noche"] body[data-temable] .zona-oscura .bg-white { background-color: #ffffff !important; }
 html[data-tema="noche"] body[data-temable] .zona-oscura .text-\[var\(--verde\)\] { color: #14532d !important; }
+
+/* Ventanas de confirmación propias (reemplazan a confirm() y alert()) */
+.dialogo-confirmar { border: 0; border-radius: 16px; padding: 20px; width: 90vw; max-width: 22rem; background: #ffffff; color: #12201a; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4); font-size: 1rem; }
+.dialogo-confirmar::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialogo-confirmar p { margin: 0 0 16px; font-weight: 600; }
+.dialogo-botones { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.dialogo-botones button { border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; cursor: pointer; }
+.dialogo-botones .principal { background: #14532d; color: #ffffff; }
+.dialogo-botones .secundario { background: #e5e7eb; color: #12201a; }

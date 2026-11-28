@@ -7,7 +7,10 @@
   <title>Panel del serenazgo - Alerta Sicaya</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://kxihtlcrdofsljhtpmxb.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap"></noscript>
   <link rel="stylesheet" href="css/tailwind.css">
   <link rel="stylesheet" href="css/estilos.css">
   <link rel="manifest" href="manifest.webmanifest">
@@ -74,6 +77,16 @@
     <section class="flex flex-col gap-4">
       <h2 class="titulo text-2xl font-bold">Vecinos con acceso</h2>
       <ul id="vecinos" class="flex flex-col gap-3"></ul>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="titulo text-2xl font-bold">Lugares conocidos</h2>
+      <p class="text-sm text-green-100/80">Los vecinos podrán elegirlos al reportar y el punto quedará exacto. Toca en el mapa de arriba donde está el lugar (o pega sus coordenadas de Google Maps), escribe su nombre y guárdalo.</p>
+      <p id="lugar-punto" class="text-sm font-semibold text-[var(--maiz)]">Aún no tocaste el mapa.</p>
+      <input id="lugar-nombre" type="text" maxlength="80" placeholder="Nombre, por ejemplo: Instituto José María Arguedas" class="campo" style="color: #12201a;">
+      <input id="lugar-coords" type="text" placeholder="Coordenadas de Google Maps (opcional), por ejemplo: -12.015200, -75.280200" class="campo" style="color: #12201a;">
+      <button id="lugar-guardar" type="button" class="self-start rounded-lg bg-[var(--maiz)] px-4 py-2.5 font-semibold text-[var(--suelo)] hover:brightness-105">Guardar lugar</button>
+      <ul id="lugares-lista" class="flex flex-col gap-2"></ul>
     </section>
 
   </main>
