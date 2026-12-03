@@ -341,9 +341,18 @@ function ubicar(desdeBoton = false) {
       detener(true);
       return; // si el vecino ya marcó el punto en el mapa, no se lo cambiamos
     }
+    const precision = Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : 9999;
+    const lejosDeSicaya = Math.hypot(p.coords.latitude - (-12.0152), p.coords.longitude - (-75.2802)) > 0.3;
+    if (precision > 1000 && lejosDeSicaya) {
+      // Descarta ubicaciones imprecisas de red/IP (p. ej. ISP en Lima desde PC o Wi-Fi sin GPS)
+      if (!pos) {
+        cuadro.style.color = "#dc2626";
+        cuadro.textContent = "La red devolvió una ubicación lejana (sin GPS). Activa el GPS o toca el mapa en Sicaya.";
+      }
+      return;
+    }
     obtuvoLectura = true;
     mostrarGuiaPermiso(false);
-    const precision = Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : 9999;
     if (precision < mejor) {
       mejor = precision;
       colocarPin(p.coords.latitude, p.coords.longitude, false, precision);

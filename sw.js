@@ -3,11 +3,11 @@
    Los datos (reportes, usuarios, fotos) NUNCA se guardan aquí: siempre van a Supabase.
    Al cambiar archivos de la página, sube el número de VERSION para renovar lo guardado. */
 
-const VERSION = "v10";
+const VERSION = "v14";
 const CACHE = `alerta-sicaya-${VERSION}`;
 
 const ARCHIVOS = [
-  "./", "index.html", "ingresar.html", "cambiar-clave.html", "reporte.html", "panel.html", "comunidad.html",
+  "./", "index.html", "ingresar.html", "cambiar-clave.html", "reporte.html", "panel.html", "comunidad.html", "terminos.html",
   "css/tailwind.css", "css/estilos.css",
   "js/auth.js", "js/ingresar-ui.js", "js/inicio.js", "js/reporte.js", "js/panel.js",
   "js/comunidad.js", "js/alarma.js", "js/gravedad.js", "js/acceso.js", "js/tema.js", "js/dialogo.js", "js/mapas.js", "js/cambiar-clave.js", "js/backend.js", "js/pwa.js",

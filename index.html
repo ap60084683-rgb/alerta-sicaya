@@ -106,20 +106,98 @@
 
   <section id="contacto" class="mx-auto max-w-6xl px-5 py-20">
     <h2 class="titulo reveal text-3xl md:text-4xl font-extrabold text-[var(--verde)]">Contacto y emergencias</h2>
-    <p class="reveal mt-2 text-slate-700">Si hay peligro inmediato, llama primero. Toca un número para marcar desde tu celular.</p>
-    <div class="reveal mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <a href="tel:105" class="rounded-xl bg-[var(--rojo)] p-6 text-white hover:brightness-110"><p class="titulo text-4xl font-extrabold">105</p><p class="mt-1 text-sm">Policía Nacional</p></a>
-      <a href="tel:116" class="rounded-xl bg-[var(--verde)] p-6 text-white hover:brightness-110"><p class="titulo text-4xl font-extrabold">116</p><p class="mt-1 text-sm">Bomberos</p></a>
-      <a href="tel:106" class="rounded-xl bg-[var(--verde)] p-6 text-white hover:brightness-110"><p class="titulo text-4xl font-extrabold">106</p><p class="mt-1 text-sm">SAMU (emergencias médicas)</p></a>
-      <!-- CAMBIAR: reemplaza 000000000 por el número real del serenazgo de Sicaya -->
-      <a href="tel:000000000" class="rounded-xl bg-[var(--maiz)] p-6 text-[var(--texto)] hover:brightness-105"><p class="titulo text-3xl font-extrabold">000 000 000</p><p class="mt-1 text-sm">Serenazgo de Sicaya</p></a>
+    <p class="reveal mt-2 text-slate-700">Si hay peligro inmediato, llama primero. Toca una tarjeta para marcar directo desde tu celular.</p>
+    <div class="reveal mt-8 grid gap-4 md:grid-cols-3">
+      <a href="tel:980122635" class="flex flex-col justify-between rounded-xl bg-[var(--maiz)] p-6 text-[var(--texto)] shadow-sm transition hover:brightness-105">
+        <span class="text-xs font-bold tracking-wide">SEGURIDAD LOCAL</span>
+        <p class="titulo mt-2 text-3xl font-extrabold">980 122 635</p>
+        <p class="mt-2 text-sm font-bold">Comisaría PNP de Sicaya</p>
+        <p class="mt-1 text-xs">Jr. Constitución N.° 300, Sicaya</p>
+      </a>
+      <a href="tel:064437232" class="flex flex-col justify-between rounded-xl bg-[var(--verde)] p-6 text-white shadow-sm transition hover:brightness-110">
+        <span class="text-xs font-bold tracking-wide text-[var(--maiz)]">CENTRAL DISTRITAL</span>
+        <p class="titulo mt-2 text-3xl font-extrabold">(064) 437 232</p>
+        <p class="mt-2 text-sm font-bold">Serenazgo / Municipalidad de Sicaya</p>
+        <p class="mt-1 text-xs text-green-100/80">Calle Real N.° 1098, Sicaya</p>
+      </a>
+      <a href="tel:105" class="flex flex-col justify-between rounded-xl bg-[#0f3b21] p-6 text-white shadow-sm transition hover:brightness-110">
+        <span class="text-xs font-bold tracking-wide text-[var(--maiz)]">EMERGENCIA POLICIAL</span>
+        <p class="titulo mt-2 text-3xl font-extrabold">105</p>
+        <p class="mt-2 text-sm font-bold">Policía Nacional del Perú</p>
+        <p class="mt-1 text-xs text-green-100/80">Atención nacional las 24 horas</p>
+      </a>
+      <a href="tel:116" class="flex flex-col justify-between rounded-xl border-2 border-[#cbd5c8] bg-white p-6 shadow-sm transition hover:brightness-105">
+        <span class="text-xs font-bold tracking-wide text-[var(--verde)]">INCENDIOS Y RESCATES</span>
+        <p class="titulo mt-2 text-3xl font-extrabold text-[var(--verde)]">116</p>
+        <p class="mt-2 text-sm font-bold">Bomberos Voluntarios</p>
+        <p class="mt-1 text-xs text-slate-600">Emergencias y auxilio inmediato</p>
+      </a>
+      <a href="tel:106" class="flex flex-col justify-between rounded-xl bg-[var(--verde)] p-6 text-white shadow-sm transition hover:brightness-110">
+        <span class="text-xs font-bold tracking-wide text-[var(--maiz)]">SALUD URGENTE</span>
+        <p class="titulo mt-2 text-3xl font-extrabold">106</p>
+        <p class="mt-2 text-sm font-bold">SAMU (emergencias médicas)</p>
+        <p class="mt-1 text-xs text-green-100/80">Ambulancia y atención prehospitalaria</p>
+      </a>
+      <a href="tel:064202050" class="flex flex-col justify-between rounded-xl bg-[#0f3b21] p-6 text-white shadow-sm transition hover:brightness-110">
+        <span class="text-xs font-bold tracking-wide text-[var(--maiz)]">APOYO PROVINCIAL</span>
+        <p class="titulo mt-2 text-3xl font-extrabold">(064) 202 050</p>
+        <p class="mt-2 text-sm font-bold">Serenazgo Central Huancayo</p>
+        <p class="mt-1 text-xs text-green-100/80">Respaldo ante emergencias en la provincia</p>
+      </a>
     </div>
   </section>
 
-  <footer class="bg-[var(--suelo)] text-green-100 py-10">
-    <div class="mx-auto max-w-6xl px-5 flex flex-wrap items-center justify-between gap-4 text-sm">
-      <p>Alerta Sicaya, proyecto para el Distrito de Sicaya. Versión de demostración.</p>
-      <a href="ingresar.html" class="font-semibold text-[var(--maiz)] hover:underline">Ingresar o crear cuenta</a>
+  <footer class="bg-white text-slate-700">
+    <div class="zona-oscura bg-[#0f3b21] border-b-4 border-[var(--maiz)] text-white py-6">
+      <div class="mx-auto max-w-6xl px-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="titulo text-xl font-extrabold">Alerta <span class="text-[var(--maiz)]">Sicaya</span></p>
+          <p class="text-xs text-green-100/80">Apoyo vecinal exclusivo para emergencias reales en Sicaya.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <a href="ingresar.html" class="rounded bg-white px-5 py-2 font-semibold text-[var(--verde)] hover:bg-green-50">Ingresar</a>
+          <a href="ingresar.html#registro" class="rounded bg-[var(--maiz)] px-5 py-2 font-semibold text-[var(--texto)] hover:brightness-105">Crear cuenta</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-6xl px-5 py-10">
+      <div class="grid grid-cols-2 gap-8 md:grid-cols-4 text-sm">
+        <div class="flex flex-col gap-2">
+          <h3 class="font-bold text-[var(--verde)]">Plataforma</h3>
+          <a href="#estadisticas" class="text-xs hover:underline">Sicaya en números</a>
+          <a href="#consejos" class="text-xs hover:underline">Consejos de seguridad</a>
+          <a href="#contacto" class="text-xs hover:underline">Contactos de emergencia</a>
+          <a href="ingresar.html" class="text-xs hover:underline">Reportar emergencia</a>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="font-bold text-[var(--verde)]">Emergencias</h3>
+          <a href="tel:105" class="text-xs hover:underline">105 · Policía Nacional</a>
+          <a href="tel:980122635" class="text-xs hover:underline">980 122 635 · Comisaría Sicaya</a>
+          <a href="tel:064437232" class="text-xs hover:underline">(064) 437 232 · Serenazgo Sicaya</a>
+          <a href="tel:116" class="text-xs hover:underline">116 · Bomberos</a>
+          <a href="tel:106" class="text-xs hover:underline">106 · SAMU</a>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="font-bold text-[var(--verde)]">Uso y seguridad</h3>
+          <p class="text-xs">Solo emergencias reales</p>
+          <p class="text-xs">Falsas alarmas: suspensión definitiva</p>
+          <p class="text-xs">Apoyo vecinal (no reemplaza al 105)</p>
+          <p class="text-xs">Mal uso reportado a la autoridad</p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="font-bold text-[var(--verde)]">Términos y datos</h3>
+          <p class="text-xs">Cuenta verificada con DNI</p>
+          <p class="text-xs">GPS y fotos solo para auxilio</p>
+          <p class="text-xs">Al usar la app aceptas las normas</p>
+          <a href="terminos.html" class="text-xs font-semibold text-[var(--verde)] hover:underline">Ver términos y condiciones</a>
+        </div>
+      </div>
+
+      <div class="mt-8 border-t border-[#cbd5c8] pt-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
+        <p>© 2026 Alerta Sicaya · Distrito de Sicaya | <a href="terminos.html" class="hover:underline">Políticas, términos y condiciones</a></p>
+        <p>Uso exclusivo para emergencias reales.</p>
+      </div>
     </div>
   </footer>
 

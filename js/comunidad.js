@@ -2,7 +2,7 @@ import { usuarioActual, cerrarSesion, alertasComunidad, responderAlerta } from "
 import { alternarSonido, sonar } from "./alarma.js";
 import { gravedadDe } from "./gravedad.js";
 import { confirmar } from "./dialogo.js";
-import { urlRuta } from "./mapas.js";
+import { urlRuta, iniciarOrigen } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -24,6 +24,7 @@ if (!yo) {
 }
 
 function iniciar() {
+  iniciarOrigen();
   $("nombre").textContent = yo.nombre;
   $("salir").onclick = async () => {
     if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
@@ -120,6 +121,7 @@ function tarjeta(r) {
     como.rel = "noopener";
     como.className = "self-start text-sm font-semibold text-[var(--maiz)] underline";
     como.textContent = "Cómo llegar";
+    como.onclick = () => { como.href = urlRuta(r.lat, r.lng); };
     li.append(como);
   }
 

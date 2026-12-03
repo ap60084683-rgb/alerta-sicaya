@@ -6,7 +6,7 @@ import {
 } from "./backend.js";
 import { gravedadDe } from "./gravedad.js";
 import { confirmar, avisar } from "./dialogo.js";
-import { urlPunto, urlRuta } from "./mapas.js";
+import { urlPunto, urlRuta, iniciarOrigen } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -28,6 +28,7 @@ let parpadeo = null;
 if (!yo || yo.rol !== "admin") {
   location.replace("ingresar.html");
 } else {
+  iniciarOrigen();
   $("operador").textContent = yo.nombre;
   $("salir").onclick = async () => {
     if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
@@ -156,107 +157,85 @@ function tarjetaAlerta(r) {
   li.className = "rounded-xl bg-[#13241b] border border-[#1f3a2b] border-l-8 p-4 flex flex-col gap-3";
   li.style.borderLeftColor = g.color;
 
+  // 1. Cabecera: título + autor a la izquierda, insignias resaltadas a la derecha
   const cabecera = document.createElement("div");
-  cabecera.className = "flex items-center justify-between gap-3";
+  cabecera.className = "flex flex-wrap items-start justify-between gap-3";
+  const titular = document.createElement("div");
+  titular.className = "flex flex-col gap-1";
   const tipo = document.createElement("p");
-  tipo.className = "titulo text-xl font-bold";
+  tipo.className = "titulo text-xl font-extrabold leading-tight";
   tipo.textContent = r.tipo;
+  const quien = document.createElement("p");
+  quien.className = "text-sm text-green-100/80";
+  quien.textContent = `Reportó ${r.usuarioNombre} · ${cuando(r.creadoEn)}`;
+  titular.append(tipo, quien);
+
   const insignias = document.createElement("div");
   insignias.className = "flex flex-wrap items-center justify-end gap-2";
   const nivel = document.createElement("span");
-  nivel.className = "rounded-full px-3 py-1 text-sm font-bold";
+  nivel.className = "rounded-full px-3 py-1 text-xs font-bold tracking-wide";
   nivel.style.background = g.color;
   nivel.style.color = g.texto;
   nivel.textContent = g.nombre.toUpperCase();
   insignias.append(nivel);
   if (r.enPeligro) {
     const peligro = document.createElement("span");
-    peligro.className = "rounded-full px-3 py-1 text-sm font-bold";
+    peligro.className = "rounded-full px-3 py-1 text-xs font-bold tracking-wide";
     peligro.style.background = "#ffffff";
     peligro.style.color = "#b91c1c";
     peligro.textContent = "PERSONA EN PELIGRO";
     insignias.append(peligro);
   }
   const badge = document.createElement("span");
-  badge.className = "rounded-full border border-white/30 px-3 py-1 text-sm font-semibold";
+  badge.className = `rounded-full px-3 py-1 text-xs font-bold ${e.badge}`;
   badge.textContent = e.texto;
   insignias.append(badge);
-  cabecera.append(tipo, insignias);
+  cabecera.append(titular, insignias);
+  li.append(cabecera);
 
-  const quien = document.createElement("p");
-  quien.className = "text-sm text-green-100/80";
-  quien.textContent = `Reportó ${r.usuarioNombre}, ${cuando(r.creadoEn)}`;
-  li.append(cabecera, quien);
-
-  if (r.lugar) {
-    const sitio = document.createElement("p");
-    sitio.className = "font-semibold";
-    sitio.textContent = `Lugar: ${r.lugar}`;
-    li.append(sitio);
-  }
-
-  if (r.ultimoCambioPor) {
-    const accion = document.createElement("p");
-    accion.className = "text-sm text-[var(--maiz)]";
-    accion.textContent = `Última acción: ${e.texto.toLowerCase()} por ${r.ultimoCambioPor}, ${cuando(r.ultimoCambioEn)}`;
-    li.append(accion);
-  }
-
-  if (r.texto) {
-    const texto = document.createElement("p");
-    texto.textContent = r.texto;
-    li.append(texto);
-  }
-
-  if (r.estado === "nuevo" || r.estado === "en_proceso") {
-    const contacto = document.createElement("div");
-    contacto.className = "flex flex-wrap items-center gap-3 text-sm";
-    if (r.usuarioCelular) {
-      const llamar = document.createElement("a");
-      llamar.href = `tel:${r.usuarioCelular}`;
-      llamar.className = "rounded-lg border border-green-200/50 px-3 py-1.5 font-semibold hover:bg-white/10";
-      llamar.textContent = `Llamar al vecino: ${r.usuarioCelular}`;
-      contacto.append(llamar);
+  // 2. Detalle del vecino y lugar destacado
+  if (r.lugar || r.texto || r.ultimoCambioPor) {
+    const detalleCaja = document.createElement("div");
+    detalleCaja.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col gap-1 text-sm";
+    if (r.lugar) {
+      const sitio = document.createElement("p");
+      sitio.className = "font-bold text-[var(--maiz)]";
+      sitio.textContent = `Lugar: ${r.lugar}`;
+      detalleCaja.append(sitio);
     }
-    const compartir = document.createElement("a");
-    compartir.href = textoWhatsApp(r);
-    compartir.target = "_blank";
-    compartir.rel = "noopener";
-    compartir.className = "rounded-lg bg-[#25D366] px-3 py-1.5 font-semibold text-[var(--suelo)] hover:brightness-110";
-    compartir.textContent = "Compartir por WhatsApp";
-    contacto.append(compartir);
-    li.append(contacto);
+    if (r.texto) {
+      const texto = document.createElement("p");
+      texto.className = "font-semibold text-white";
+      texto.textContent = `"${r.texto}"`;
+      detalleCaja.append(texto);
+    }
+    if (r.ultimoCambioPor) {
+      const accion = document.createElement("p");
+      accion.className = "text-xs text-green-100/80";
+      accion.textContent = `Última acción: ${e.texto.toLowerCase()} por ${r.ultimoCambioPor} (${cuando(r.ultimoCambioEn)})`;
+      detalleCaja.append(accion);
+    }
+    li.append(detalleCaja);
   }
 
-  const activos = (r.respuestas || []).filter((x) => x.estado !== "cancelado");
-  if (activos.length && (r.estado === "nuevo" || r.estado === "en_proceso")) {
-    const red = document.createElement("p");
-    red.className = "text-sm font-semibold text-[var(--verde-vivo)]";
-    red.textContent = "Red comunitaria: " + activos
-      .map((x) => `${x.usuario_nombre} (${x.estado === "llegue" ? "llegó" : "en camino"}${x.usuario_celular ? ", " + x.usuario_celular : ""})`)
-      .join("; ");
-    li.append(red);
-  }
-
-  if (r.vivo && (r.estado === "nuevo" || r.estado === "en_proceso")) {
-    const seg = Math.max(0, Math.round((Date.now() - new Date(r.vivo.actualizadoEn)) / 1000));
-    const activo = seg < 60;
-    const fila = document.createElement("div");
-    fila.className = "flex flex-wrap items-center gap-3 text-sm";
-    const estado = document.createElement("p");
-    estado.className = activo ? "font-semibold text-sky-300" : "font-semibold text-red-300";
-    estado.textContent = activo
-      ? `Ubicación en vivo del vecino: actualizada hace ${seg} s`
-      : `Sin señal del vecino desde hace ${Math.round(seg / 60)} min`;
-    fila.append(estado, boton("Ver al vecino en el mapa", "border border-sky-300 text-sky-300 hover:bg-white/10", () => enfocarVivo(r)));
-    li.append(fila);
-  }
+  // 3. Bloque central: ubicación/mapa + foto adjunta alineada
+  const cuerpo = document.createElement("div");
+  cuerpo.className = "flex flex-wrap items-start justify-between gap-3";
 
   const lugar = document.createElement("div");
-  lugar.className = "flex flex-col gap-1 text-sm";
+  lugar.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col gap-2 text-sm";
+  lugar.style.flex = "1 1 240px";
   if (r.lat != null && r.lng != null) {
-    const fila = document.createElement("div");
-    fila.className = "flex flex-wrap items-center gap-3";
+    const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
+    const detalle = document.createElement("p");
+    detalle.className = imprecisa ? "font-semibold text-red-300" : "font-semibold text-green-100";
+    detalle.textContent = textoPrecision(r) + (imprecisa ? " (aproximada: confirma por teléfono)" : "");
+    const coordenadas = document.createElement("p");
+    coordenadas.className = "text-xs text-green-100/70";
+    coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
+
+    const filaMapa = document.createElement("div");
+    filaMapa.className = "flex flex-wrap items-center gap-3";
     const enlace = document.createElement("a");
     enlace.href = urlPunto(r.lat, r.lng);
     enlace.target = "_blank";
@@ -269,28 +248,35 @@ function tarjetaAlerta(r) {
     ruta.rel = "noopener";
     ruta.className = "underline text-[var(--maiz)] font-semibold";
     ruta.textContent = "Cómo llegar";
-    fila.append(boton("Ver en el mapa de arriba", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => enfocarEnMapa(r)), enlace, ruta);
-    lugar.append(fila);
-    const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
-    const detalle = document.createElement("p");
-    detalle.className = imprecisa ? "font-semibold text-red-300" : "text-green-100/80";
-    detalle.textContent = textoPrecision(r) + (imprecisa ? ". Ubicación aproximada: confirma el lugar por teléfono." : "");
-    lugar.append(detalle);
-    const coordenadas = document.createElement("p");
-    coordenadas.className = "text-xs text-green-100/70";
-    coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
-    lugar.append(coordenadas);
+    ruta.onclick = () => { ruta.href = urlRuta(r.lat, r.lng); };
+    filaMapa.append(boton("Ver en el mapa de arriba", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => enfocarEnMapa(r)), enlace, ruta);
+    lugar.append(detalle, coordenadas, filaMapa);
   } else {
     const sin = document.createElement("p");
     sin.className = "font-semibold text-red-300";
     sin.textContent = "Se envió sin ubicación: llama al vecino para saber dónde es.";
     lugar.append(sin);
   }
-  li.append(lugar);
+
+  if (r.vivo && (r.estado === "nuevo" || r.estado === "en_proceso")) {
+    const seg = Math.max(0, Math.round((Date.now() - new Date(r.vivo.actualizadoEn)) / 1000));
+    const activo = seg < 60;
+    const filaVivo = document.createElement("div");
+    filaVivo.className = "flex flex-wrap items-center justify-between gap-2 border-t border-[#1f3a2b] pt-2 text-sm";
+    const estadoVivo = document.createElement("p");
+    estadoVivo.className = activo ? "font-semibold text-sky-300" : "font-semibold text-red-300";
+    estadoVivo.textContent = activo
+      ? `En vivo: actualizado hace ${seg} s`
+      : `Sin señal en vivo hace ${Math.round(seg / 60)} min`;
+    filaVivo.append(estadoVivo, boton("Ver al vecino en el mapa", "border border-sky-300 text-sky-300 hover:bg-white/10", () => enfocarVivo(r)));
+    lugar.append(filaVivo);
+  }
+
+  cuerpo.append(lugar);
 
   if (r.foto) {
     const ver = document.createElement("button");
-    ver.className = "self-start rounded-lg overflow-hidden border-2 border-[#1f3a2b]";
+    ver.className = "shrink-0 rounded-lg overflow-hidden border-2 border-[#1f3a2b] hover:brightness-110";
     ver.setAttribute("aria-label", "Ver foto en grande");
     const mini = document.createElement("img");
     mini.src = r.foto;
@@ -300,10 +286,42 @@ function tarjetaAlerta(r) {
     mini.decoding = "async";
     ver.append(mini);
     ver.onclick = () => abrirVisor(r.foto);
-    li.append(ver);
+    cuerpo.append(ver);
+  }
+  li.append(cuerpo);
+
+  const activos = (r.respuestas || []).filter((x) => x.estado !== "cancelado");
+  if (activos.length && (r.estado === "nuevo" || r.estado === "en_proceso")) {
+    const red = document.createElement("p");
+    red.className = "text-sm font-semibold text-[var(--verde-vivo)]";
+    red.textContent = "Red comunitaria: " + activos
+      .map((x) => `${x.usuario_nombre} (${x.estado === "llegue" ? "llegó" : "en camino"}${x.usuario_celular ? ", " + x.usuario_celular : ""})`)
+      .join("; ");
+    li.append(red);
   }
 
+  // 4. Pie: contacto rápido y botones de atención separados visualmente
   if (r.estado === "nuevo" || r.estado === "en_proceso") {
+    const pie = document.createElement("div");
+    pie.className = "flex flex-wrap items-center justify-between gap-3 border-t border-[#1f3a2b] pt-3";
+
+    const contacto = document.createElement("div");
+    contacto.className = "flex flex-wrap items-center gap-2 text-sm";
+    if (r.usuarioCelular) {
+      const llamar = document.createElement("a");
+      llamar.href = `tel:${r.usuarioCelular}`;
+      llamar.className = "rounded-lg border border-green-200/50 px-3 py-1.5 font-semibold hover:bg-white/10";
+      llamar.textContent = `Llamar: ${r.usuarioCelular}`;
+      contacto.append(llamar);
+    }
+    const compartir = document.createElement("a");
+    compartir.href = textoWhatsApp(r);
+    compartir.target = "_blank";
+    compartir.rel = "noopener";
+    compartir.className = "rounded-lg bg-[#25D366] px-3 py-1.5 font-semibold text-[var(--suelo)] hover:brightness-110";
+    compartir.textContent = "WhatsApp";
+    contacto.append(compartir);
+
     const acciones = document.createElement("div");
     acciones.className = "flex flex-wrap gap-2";
     if (r.estado === "nuevo") {
@@ -313,7 +331,8 @@ function tarjetaAlerta(r) {
       boton("Marcar resuelta", "bg-[var(--verde-vivo)] text-[var(--suelo)] hover:brightness-110", () => resolverReporte(r.id)),
       boton("Falsa alarma", "border border-green-200/50 hover:bg-white/10", () => marcarFalsaAlarma(r.id)),
     );
-    li.append(acciones);
+    pie.append(contacto, acciones);
+    li.append(pie);
   }
   return li;
 }
