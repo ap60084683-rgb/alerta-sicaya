@@ -6,7 +6,7 @@ import {
 } from "./backend.js";
 import { gravedadDe } from "./gravedad.js";
 import { confirmar, avisar } from "./dialogo.js";
-import { urlPunto, urlRuta, iniciarOrigen } from "./mapas.js";
+import { urlPunto, urlRuta, iniciarOrigen, agregarCapasMapa } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -218,14 +218,18 @@ function tarjetaAlerta(r) {
     li.append(detalleCaja);
   }
 
-  // 3. Bloque central: ubicación/mapa + foto adjunta alineada
+  // 3. Bloque central: ubicación (con botones claros) + foto grande contenida en su recuadro
   const cuerpo = document.createElement("div");
-  cuerpo.className = "flex flex-wrap items-start justify-between gap-3";
+  cuerpo.className = r.foto ? "grid gap-3 md:grid-cols-2" : "flex flex-col gap-3";
 
   const lugar = document.createElement("div");
-  lugar.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col gap-2 text-sm";
-  lugar.style.flex = "1 1 240px";
+  lugar.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col justify-between gap-3 text-sm";
   if (r.lat != null && r.lng != null) {
+    const infoUbicacion = document.createElement("div");
+    infoUbicacion.className = "flex flex-col gap-1";
+    const etiqueta = document.createElement("p");
+    etiqueta.className = "text-xs font-bold tracking-wide text-[var(--maiz)]";
+    etiqueta.textContent = "UBICACIÓN COMPARTIDA";
     const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
     const detalle = document.createElement("p");
     detalle.className = imprecisa ? "font-semibold text-red-300" : "font-semibold text-green-100";
@@ -233,24 +237,33 @@ function tarjetaAlerta(r) {
     const coordenadas = document.createElement("p");
     coordenadas.className = "text-xs text-green-100/70";
     coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
+    infoUbicacion.append(etiqueta, detalle, coordenadas);
 
     const filaMapa = document.createElement("div");
-    filaMapa.className = "flex flex-wrap items-center gap-3";
+    filaMapa.className = "flex flex-col gap-2";
+    const btnMapa = document.createElement("button");
+    btnMapa.type = "button";
+    btnMapa.textContent = "Ver en el mapa de arriba";
+    btnMapa.className = "w-full rounded-lg px-4 py-3 text-base font-bold bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105";
+    btnMapa.onclick = () => enfocarEnMapa(r);
+    const filaGoogle = document.createElement("div");
+    filaGoogle.className = "grid grid-cols-2 gap-2";
     const enlace = document.createElement("a");
     enlace.href = urlPunto(r.lat, r.lng);
     enlace.target = "_blank";
     enlace.rel = "noopener";
-    enlace.className = "underline text-[var(--maiz)] font-semibold";
+    enlace.className = "w-full rounded-lg border border-[var(--maiz)] px-4 py-3 text-center text-sm font-bold text-[var(--maiz)] hover:bg-white/10";
     enlace.textContent = "Abrir en Google Maps";
     const ruta = document.createElement("a");
     ruta.href = urlRuta(r.lat, r.lng);
     ruta.target = "_blank";
     ruta.rel = "noopener";
-    ruta.className = "underline text-[var(--maiz)] font-semibold";
+    ruta.className = "w-full rounded-lg bg-[var(--verde)] px-4 py-3 text-center text-sm font-bold text-white hover:brightness-110";
     ruta.textContent = "Cómo llegar";
     ruta.onclick = () => { ruta.href = urlRuta(r.lat, r.lng); };
-    filaMapa.append(boton("Ver en el mapa de arriba", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => enfocarEnMapa(r)), enlace, ruta);
-    lugar.append(detalle, coordenadas, filaMapa);
+    filaGoogle.append(ruta, enlace);
+    filaMapa.append(btnMapa, filaGoogle);
+    lugar.append(infoUbicacion, filaMapa);
   } else {
     const sin = document.createElement("p");
     sin.className = "font-semibold text-red-300";
@@ -262,7 +275,7 @@ function tarjetaAlerta(r) {
     const seg = Math.max(0, Math.round((Date.now() - new Date(r.vivo.actualizadoEn)) / 1000));
     const activo = seg < 60;
     const filaVivo = document.createElement("div");
-    filaVivo.className = "flex flex-wrap items-center justify-between gap-2 border-t border-[#1f3a2b] pt-2 text-sm";
+    filaVivo.className = "flex flex-wrap items-center justify-between gap-2 border-t border-[#1f3a2b] pt-2 text-xs";
     const estadoVivo = document.createElement("p");
     estadoVivo.className = activo ? "font-semibold text-sky-300" : "font-semibold text-red-300";
     estadoVivo.textContent = activo
@@ -276,15 +289,20 @@ function tarjetaAlerta(r) {
 
   if (r.foto) {
     const ver = document.createElement("button");
-    ver.className = "shrink-0 rounded-lg overflow-hidden border-2 border-[#1f3a2b] hover:brightness-110";
+    ver.type = "button";
+    ver.className = "w-full overflow-hidden rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-2 flex flex-col gap-2 text-left hover:brightness-110";
     ver.setAttribute("aria-label", "Ver foto en grande");
     const mini = document.createElement("img");
     mini.src = r.foto;
-    mini.alt = "";
-    mini.className = "h-24 w-auto";
+    mini.alt = "Foto enviada por el vecino";
+    mini.className = "w-full object-contain rounded bg-black/25";
+    mini.style.height = "14rem";
     mini.loading = "lazy";
     mini.decoding = "async";
-    ver.append(mini);
+    const pieFoto = document.createElement("span");
+    pieFoto.className = "text-xs font-semibold text-[var(--maiz)]";
+    pieFoto.textContent = "Evidencia adjunta · Toca la imagen para ampliar";
+    ver.append(mini, pieFoto);
     ver.onclick = () => abrirVisor(r.foto);
     cuerpo.append(ver);
   }
@@ -300,13 +318,13 @@ function tarjetaAlerta(r) {
     li.append(red);
   }
 
-  // 4. Pie: contacto rápido y botones de atención separados visualmente
+  // 4. Pie: contacto rápido y acciones de gestión ordenadas y discretas
   if (r.estado === "nuevo" || r.estado === "en_proceso") {
     const pie = document.createElement("div");
     pie.className = "flex flex-wrap items-center justify-between gap-3 border-t border-[#1f3a2b] pt-3";
 
     const contacto = document.createElement("div");
-    contacto.className = "flex flex-wrap items-center gap-2 text-sm";
+    contacto.className = "flex flex-wrap items-center gap-2 text-xs";
     if (r.usuarioCelular) {
       const llamar = document.createElement("a");
       llamar.href = `tel:${r.usuarioCelular}`;
@@ -323,13 +341,13 @@ function tarjetaAlerta(r) {
     contacto.append(compartir);
 
     const acciones = document.createElement("div");
-    acciones.className = "flex flex-wrap gap-2";
+    acciones.className = "flex flex-wrap gap-2 text-xs";
     if (r.estado === "nuevo") {
-      acciones.append(boton("Despachar unidad", "bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105", () => despacharUnidad(r.id)));
+      acciones.append(boton("Despachar unidad", "border border-[var(--maiz)] text-[var(--maiz)] hover:bg-white/10", () => despacharUnidad(r.id)));
     }
     acciones.append(
       boton("Marcar resuelta", "bg-[var(--verde-vivo)] text-[var(--suelo)] hover:brightness-110", () => resolverReporte(r.id)),
-      boton("Falsa alarma", "border border-green-200/50 hover:bg-white/10", () => marcarFalsaAlarma(r.id)),
+      boton("Falsa alarma", "border border-green-200/50 text-green-100/80 hover:bg-white/10", () => marcarFalsaAlarma(r.id)),
     );
     pie.append(contacto, acciones);
     li.append(pie);
@@ -358,10 +376,7 @@ function iniciarMapa() {
   }
   // Centro: plaza de Sicaya. Se ajusta solo cuando hay alertas abiertas.
   mapa = L.map("mapa").setView([-12.0152, -75.2802], 15);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap",
-  }).addTo(mapa);
+  agregarCapasMapa(L, mapa, { defecto: "satelite" });
   mapa.on("click", elegirPuntoLugar);
 }
 
