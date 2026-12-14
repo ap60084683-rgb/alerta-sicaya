@@ -42,6 +42,10 @@
       <p class="mt-1">Avisa a la Policía (<a href="tel:105" class="font-bold underline">105</a>), al SAMU (<a href="tel:106" class="font-bold underline">106</a>) o a los Bomberos (<a href="tel:116" class="font-bold underline">116</a>). No te enfrentes a nadie: ayuda, acompaña, da primeros auxilios o ilumina.</p>
     </aside>
 
+    <button id="activar-alarma-banner" type="button" class="w-full rounded-xl bg-[var(--maiz)] px-4 py-3 text-left text-sm font-bold text-[var(--suelo)] hover:brightness-105">
+      🔔 Toca aquí para activar la alarma sonora en tu teléfono cuando llegue una alerta
+    </button>
+
     <p id="error" role="alert" class="rounded-lg bg-red-100 px-4 py-3 text-sm font-medium text-red-900" hidden></p>
 
     <section class="flex flex-col gap-3">
@@ -52,7 +56,7 @@
     <section class="flex flex-col gap-3">
       <h2 class="titulo text-2xl font-bold">Alertas abiertas</h2>
       <ul id="alertas" class="flex flex-col gap-3"></ul>
-      <p id="sisn-alertas" class="rounded-xl border border-dashed border-[#1f3a2b] p-6 text-green-100/80" hidden>
+      <p id="sin-alertas" class="rounded-xl border border-dashed border-[#1f3a2b] p-6 text-green-100/80" hidden>
         No hay alertas abiertas en este momento. Gracias por estar atento.
       </p>
     </section>
@@ -60,6 +64,11 @@
   </main>
 
   <div id="aviso-alerta" role="alert" class="fixed left-1/2 top-4 z-[2000] -translate-x-1/2 rounded-xl bg-[var(--rojo)] px-6 py-3 font-semibold text-white shadow-2xl" hidden></div>
+
+  <dialog id="visor" class="rounded-xl p-3 w-[92vw] max-w-3xl bg-[var(--suelo)] text-white backdrop:bg-black/70">
+    <img id="visor-img" alt="Foto enviada por el vecino" class="w-full max-h-[75vh] object-contain rounded-lg">
+    <button id="visor-cerrar" class="mt-3 rounded-lg bg-[var(--verde)] px-4 py-2 font-semibold">Cerrar</button>
+  </dialog>
 
   <script type="module" src="js/comunidad.js"></script>
   <script type="module" src="js/pwa.js"></script>

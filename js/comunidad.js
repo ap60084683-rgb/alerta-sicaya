@@ -1,8 +1,8 @@
 import { usuarioActual, cerrarSesion, alertasComunidad, responderAlerta } from "./backend.js";
-import { alternarSonido, sonar } from "./alarma.js";
+import { alternarSonido, sonar, notificarEnTelefono } from "./alarma.js";
 import { gravedadDe } from "./gravedad.js";
 import { confirmar } from "./dialogo.js";
-import { urlRuta, iniciarOrigen } from "./mapas.js";
+import { urlPunto, urlRuta, iniciarOrigen, agregarCapasMapa } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -23,6 +23,21 @@ if (!yo) {
   iniciar();
 }
 
+function actualizarBotonSonido(activo) {
+  const boton = $("sonido");
+  const banner = $("activar-alarma-banner");
+  boton.textContent = activo ? "Sonido activado" : "Activar sonido";
+  boton.className = activo
+    ? "rounded-lg border border-green-200/60 px-3 py-1.5 text-sm font-semibold text-white"
+    : "rounded-lg bg-[var(--maiz)] px-3 py-1.5 text-sm font-semibold text-[var(--suelo)]";
+  if (banner) banner.hidden = activo;
+}
+
+async function pulsarSonido() {
+  const activo = await alternarSonido();
+  actualizarBotonSonido(activo);
+}
+
 function iniciar() {
   iniciarOrigen();
   $("nombre").textContent = yo.nombre;
@@ -31,13 +46,10 @@ function iniciar() {
     await cerrarSesion();
     location.replace("ingresar.html");
   };
-  $("sonido").onclick = () => {
-    const activo = alternarSonido();
-    $("sonido").textContent = activo ? "Sonido activado" : "Activar sonido";
-    $("sonido").className = activo
-      ? "rounded-lg border border-green-200/60 px-3 py-1.5 text-sm font-semibold text-white"
-      : "rounded-lg bg-[var(--maiz)] px-3 py-1.5 text-sm font-semibold text-[var(--suelo)]";
-  };
+  $("sonido").onclick = pulsarSonido;
+  $("activar-alarma-banner").onclick = pulsarSonido;
+  $("visor-cerrar").onclick = () => $("visor").close();
+  $("visor").onclick = (e) => { if (e.target.id === "visor") $("visor").close(); };
   iniciarMapa();
   cargar();
   setInterval(cargar, 10000); // se actualiza sola cada 10 segundos
@@ -72,8 +84,32 @@ function haceCuanto(iso) {
   return `hace ${Math.floor(min / 60)} h`;
 }
 
+function estiloEstado(estado) {
+  if (estado === "en_proceso") return { texto: "En proceso", badge: "bg-[var(--maiz)] text-[var(--suelo)]" };
+  return { texto: "Nueva", badge: "bg-[var(--rojo)] text-white" };
+}
+
+function textoPrecision(r) {
+  if (r.ubicacionManual) return "Punto marcado a mano por el vecino";
+  if (r.precisionM) return `GPS con precisión de ±${Math.round(r.precisionM)} m`;
+  return "Ubicación del incidente";
+}
+
+function abrirVisor(src) {
+  $("visor-img").src = src;
+  $("visor").showModal();
+}
+
+function enfocarEnMapa(r) {
+  if (!mapa || r.lat == null || r.lng == null) return;
+  $("mapa").scrollIntoView({ behavior: "smooth", block: "center" });
+  mapa.flyTo([r.lat, r.lng], 18);
+  marcadores.get(r.id)?.openPopup();
+}
+
 function boton(texto, clases, alHacerClic) {
   const b = document.createElement("button");
+  b.type = "button";
   b.textContent = texto;
   b.className = "rounded-lg px-4 py-2.5 text-sm font-semibold " + clases;
   b.onclick = alHacerClic;
@@ -83,47 +119,147 @@ function boton(texto, clases, alHacerClic) {
 function tarjeta(r) {
   const li = document.createElement("li");
   const g = gravedadDe(r.gravedad);
+  const est = estiloEstado(r.estado);
   li.className = "flex flex-col gap-3 rounded-xl border border-[#1f3a2b] border-l-8 bg-[#13241b] p-4";
   li.style.borderLeftColor = g.color;
 
+  // 1. Cabecera: tipo + tiempo a la izquierda, insignias a la derecha
   const cabecera = document.createElement("div");
-  cabecera.className = "flex items-center justify-between gap-3";
+  cabecera.className = "flex flex-wrap items-start justify-between gap-3";
+  const titular = document.createElement("div");
+  titular.className = "flex flex-col gap-1";
   const tipo = document.createElement("p");
-  tipo.className = "titulo text-xl font-bold";
+  tipo.className = "titulo text-xl font-extrabold leading-tight";
   tipo.textContent = r.tipo;
   const cuando = document.createElement("span");
   cuando.className = "text-sm text-green-100/80";
-  cuando.textContent = haceCuanto(r.creadoEn);
-  cabecera.append(tipo, cuando);
-  li.append(cabecera);
+  cuando.textContent = `Reportado ${haceCuanto(r.creadoEn)}`;
+  titular.append(tipo, cuando);
+
+  const insignias = document.createElement("div");
+  insignias.className = "flex flex-wrap items-center justify-end gap-2";
   const nivel = document.createElement("span");
-  nivel.className = "self-start rounded-full px-3 py-1 text-sm font-bold";
+  nivel.className = "rounded-full px-3 py-1 text-xs font-bold tracking-wide";
   nivel.style.background = g.color;
   nivel.style.color = g.texto;
   nivel.textContent = g.nombre.toUpperCase();
-  li.append(nivel);
+  insignias.append(nivel);
+  if (r.enPeligro) {
+    const peligro = document.createElement("span");
+    peligro.className = "rounded-full px-3 py-1 text-xs font-bold tracking-wide";
+    peligro.style.background = "#ffffff";
+    peligro.style.color = "#b91c1c";
+    peligro.textContent = "PERSONA EN PELIGRO";
+    insignias.append(peligro);
+  }
+  const badge = document.createElement("span");
+  badge.className = `rounded-full px-3 py-1 text-xs font-bold ${est.badge}`;
+  badge.textContent = est.texto;
+  insignias.append(badge);
+  cabecera.append(titular, insignias);
+  li.append(cabecera);
 
-  if (r.texto) {
-    const texto = document.createElement("p");
-    texto.textContent = r.texto;
-    li.append(texto);
+  // 2. Detalle del incidente y lugar (si existe)
+  if (r.lugar || r.texto) {
+    const detalleCaja = document.createElement("div");
+    detalleCaja.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col gap-1 text-sm";
+    if (r.lugar) {
+      const sitio = document.createElement("p");
+      sitio.className = "font-bold text-[var(--maiz)]";
+      sitio.textContent = `Lugar: ${r.lugar}`;
+      detalleCaja.append(sitio);
+    }
+    if (r.texto) {
+      const texto = document.createElement("p");
+      texto.className = "font-semibold text-white";
+      texto.textContent = `"${r.texto}"`;
+      detalleCaja.append(texto);
+    }
+    li.append(detalleCaja);
   }
 
+  // 3. Ubicación con botones claros + foto (si está disponible)
+  if ((r.lat != null && r.lng != null) || r.foto) {
+    const cuerpo = document.createElement("div");
+    cuerpo.className = r.foto && r.lat != null ? "grid gap-3 md:grid-cols-2" : "flex flex-col gap-3";
+
+    if (r.lat != null && r.lng != null) {
+      const lugar = document.createElement("div");
+      lugar.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col justify-between gap-3 text-sm";
+
+      const info = document.createElement("div");
+      info.className = "flex flex-col gap-1";
+      const etiqueta = document.createElement("p");
+      etiqueta.className = "text-xs font-bold tracking-wide text-[var(--maiz)]";
+      etiqueta.textContent = "UBICACIÓN COMPARTIDA";
+      const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
+      const detalle = document.createElement("p");
+      detalle.className = imprecisa ? "font-semibold text-red-300" : "font-semibold text-green-100";
+      detalle.textContent = textoPrecision(r) + (imprecisa ? " (aproximada)" : "");
+      const coordenadas = document.createElement("p");
+      coordenadas.className = "text-xs text-green-100/70";
+      coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
+      info.append(etiqueta, detalle, coordenadas);
+
+      const filaMapa = document.createElement("div");
+      filaMapa.className = "flex flex-col gap-2";
+      const btnMapa = document.createElement("button");
+      btnMapa.type = "button";
+      btnMapa.textContent = "Ver en el mapa de arriba";
+      btnMapa.className = "w-full rounded-lg px-4 py-3 text-base font-bold bg-[var(--maiz)] text-[var(--suelo)] hover:brightness-105";
+      btnMapa.onclick = () => enfocarEnMapa(r);
+
+      const filaGoogle = document.createElement("div");
+      filaGoogle.className = "grid grid-cols-2 gap-2";
+      const ruta = document.createElement("a");
+      ruta.href = urlRuta(r.lat, r.lng);
+      ruta.target = "_blank";
+      ruta.rel = "noopener";
+      ruta.className = "w-full rounded-lg bg-[var(--verde)] px-4 py-3 text-center text-sm font-bold text-white hover:brightness-110";
+      ruta.textContent = "Cómo llegar";
+      ruta.onclick = () => { ruta.href = urlRuta(r.lat, r.lng); };
+
+      const enlace = document.createElement("a");
+      enlace.href = urlPunto(r.lat, r.lng);
+      enlace.target = "_blank";
+      enlace.rel = "noopener";
+      enlace.className = "w-full rounded-lg border border-[var(--maiz)] px-4 py-3 text-center text-sm font-bold text-[var(--maiz)] hover:bg-white/10";
+      enlace.textContent = "Abrir en Google Maps";
+
+      filaGoogle.append(ruta, enlace);
+      filaMapa.append(btnMapa, filaGoogle);
+      lugar.append(info, filaMapa);
+      cuerpo.append(lugar);
+    }
+
+    if (r.foto) {
+      const ver = document.createElement("button");
+      ver.type = "button";
+      ver.className = "w-full overflow-hidden rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-2 flex flex-col gap-2 text-left hover:brightness-110";
+      ver.setAttribute("aria-label", "Ver foto en grande");
+      const mini = document.createElement("img");
+      mini.src = r.foto;
+      mini.alt = "Foto enviada por el vecino";
+      mini.className = "w-full object-contain rounded bg-black/25";
+      mini.style.height = "14rem";
+      mini.loading = "lazy";
+      mini.decoding = "async";
+      const pieFoto = document.createElement("span");
+      pieFoto.className = "text-xs font-semibold text-[var(--maiz)]";
+      pieFoto.textContent = "Evidencia adjunta · Toca la imagen para ampliar";
+      ver.append(mini, pieFoto);
+      ver.onclick = () => abrirVisor(r.foto);
+      cuerpo.append(ver);
+    }
+    li.append(cuerpo);
+  }
+
+  // 4. Pie: estado de respuesta vecinal y acción para acudir
+  const pie = document.createElement("div");
+  pie.className = "flex flex-wrap items-center justify-between gap-3 border-t border-[#1f3a2b] pt-3";
   const camino = document.createElement("p");
   camino.className = "text-sm font-semibold text-[var(--verde-vivo)]";
   camino.textContent = r.enCamino === 0 ? "Nadie ha salido todavía" : `${r.enCamino} en camino o ya en el lugar`;
-  li.append(camino);
-
-  if (r.lat != null && r.lng != null) {
-    const como = document.createElement("a");
-    como.href = urlRuta(r.lat, r.lng);
-    como.target = "_blank";
-    como.rel = "noopener";
-    como.className = "self-start text-sm font-semibold text-[var(--maiz)] underline";
-    como.textContent = "Cómo llegar";
-    como.onclick = () => { como.href = urlRuta(r.lat, r.lng); };
-    li.append(como);
-  }
 
   const acciones = document.createElement("div");
   acciones.className = "flex flex-wrap gap-2";
@@ -140,7 +276,8 @@ function tarjeta(r) {
   } else {
     acciones.append(boton("Voy en camino", "bg-[var(--verde-vivo)] text-[var(--suelo)] hover:brightness-110", () => responder(r.id, "en_camino")));
   }
-  li.append(acciones);
+  pie.append(camino, acciones);
+  li.append(pie);
   return li;
 }
 
@@ -158,10 +295,7 @@ function iniciarMapa() {
     return;
   }
   mapa = L.map("mapa").setView([-12.0152, -75.2802], 15);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap",
-  }).addTo(mapa);
+  agregarCapasMapa(L, mapa, { defecto: "satelite" });
 }
 
 function actualizarMapa(lista) {
@@ -193,7 +327,7 @@ function actualizarMapa(lista) {
 
 /* ---------- Aviso de alertas nuevas ---------- */
 
-function avisarNuevas(lista) {
+async function avisarNuevas(lista) {
   const nuevas = lista.filter((r) => !conocidas.has(r.id));
   lista.forEach((r) => conocidas.add(r.id));
   if (primeraCarga) {
@@ -201,10 +335,12 @@ function avisarNuevas(lista) {
     return;
   }
   if (!nuevas.length) return;
+  const textoAviso = `Nueva alerta: ${nuevas[0].tipo}` + (nuevas.length > 1 ? ` (y ${nuevas.length - 1} más)` : "");
   const caja = $("aviso-alerta");
-  caja.textContent = `Nueva alerta: ${nuevas[0].tipo}` + (nuevas.length > 1 ? ` (y ${nuevas.length - 1} más)` : "");
+  caja.textContent = textoAviso;
   caja.hidden = false;
   setTimeout(() => { caja.hidden = true; }, 8000);
-  sonar();
+  await sonar();
+  notificarEnTelefono("Alerta Sicaya - Red comunitaria", textoAviso);
   if (mapa && nuevas[0].lat != null) mapa.flyTo([nuevas[0].lat, nuevas[0].lng], 17);
 }

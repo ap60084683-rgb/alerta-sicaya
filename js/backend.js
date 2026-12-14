@@ -360,10 +360,17 @@ export const quitarRespondedor = (id) => cambiarRol(id, "vecino");
 export async function alertasComunidad() {
   const { data, error } = await supabase.rpc("alertas_comunidad");
   if (error) fallar(error);
+  const rutas = data.filter((r) => r.foto_path).map((r) => r.foto_path);
+  if (rutas.length) await firmar(rutas);
   return data.map((r) => ({
     id: r.id, tipo: r.tipo, texto: r.texto, lat: r.lat, lng: r.lng,
     creadoEn: r.creado_en, estado: r.estado,
     enCamino: Number(r.en_camino), miEstado: r.mi_estado, gravedad: r.gravedad ?? "medio",
+    lugar: r.lugar ?? null,
+    enPeligro: r.en_peligro ?? false,
+    precisionM: r.precision_m ?? null,
+    ubicacionManual: r.ubicacion_manual ?? false,
+    foto: r.foto_path ? urlsFotos.get(r.foto_path)?.url ?? null : null,
   }));
 }
 

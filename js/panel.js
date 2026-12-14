@@ -7,6 +7,7 @@ import {
 import { gravedadDe } from "./gravedad.js";
 import { confirmar, avisar } from "./dialogo.js";
 import { urlPunto, urlRuta, iniciarOrigen, agregarCapasMapa } from "./mapas.js";
+import { alternarSonido, sonar } from "./alarma.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -18,8 +19,6 @@ const marcadores = new Map();
 const vivos = new Map(); // ubicación en vivo de quien reportó
 let puntoLugar = null;  // punto que el operador tocó en el mapa para registrar un lugar
 let marcaLugar = null;
-let audio = null;
-let sonidoActivo = false;
 const conocidas = new Set();
 let primeraCarga = true;
 const tituloBase = document.title;
@@ -37,7 +36,14 @@ if (!yo || yo.rol !== "admin") {
   };
   pintar();
   iniciarMapa();
-  $("sonido").onclick = alternarSonido;
+  $("sonido").onclick = async () => {
+    const activo = await alternarSonido();
+    const boton = $("sonido");
+    boton.textContent = activo ? "Sonido activado" : "Activar sonido";
+    boton.className = activo
+      ? "rounded-lg border border-green-200/60 px-3 py-1.5 text-sm font-semibold text-white"
+      : "rounded-lg bg-[var(--maiz)] px-3 py-1.5 text-sm font-semibold text-[var(--suelo)]";
+  };
   escucharReportes(pintarAlertas);
   $("visor-cerrar").onclick = () => $("visor").close();
   $("visor").onclick = (e) => { if (e.target.id === "visor") $("visor").close(); };
@@ -467,39 +473,6 @@ function actualizarMapa(lista) {
 }
 
 /* ---------- Sonido y avisos de alertas nuevas ---------- */
-
-function alternarSonido() {
-  const boton = $("sonido");
-  if (!sonidoActivo) {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    sonidoActivo = true;
-    boton.textContent = "Sonido activado";
-    boton.className = "rounded-lg border border-green-200/60 px-3 py-1.5 text-sm font-semibold text-white";
-    sonar();
-  } else {
-    sonidoActivo = false;
-    boton.textContent = "Activar sonido";
-    boton.className = "rounded-lg bg-[var(--maiz)] px-3 py-1.5 text-sm font-semibold text-[var(--suelo)]";
-  }
-}
-
-function sonar() {
-  if (!sonidoActivo || !audio) return;
-  const t = audio.currentTime;
-  [0, 0.28, 0.56].forEach((retraso, i) => {
-    const onda = audio.createOscillator();
-    const volumen = audio.createGain();
-    onda.type = "square";
-    onda.frequency.value = i % 2 ? 880 : 660;
-    volumen.gain.setValueAtTime(0.0001, t + retraso);
-    volumen.gain.exponentialRampToValueAtTime(0.25, t + retraso + 0.02);
-    volumen.gain.exponentialRampToValueAtTime(0.0001, t + retraso + 0.24);
-    onda.connect(volumen).connect(audio.destination);
-    onda.start(t + retraso);
-    onda.stop(t + retraso + 0.26);
-  });
-}
 
 function mostrarAviso(texto) {
   const caja = $("aviso-alerta");
