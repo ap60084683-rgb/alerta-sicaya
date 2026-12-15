@@ -42,13 +42,13 @@ async function leerPerfil(id) {
   return data;
 }
 
-export async function registrarVecino({ nombre, dni, celular, sector, nacimiento, tutorNombre, tutorCelular, clave }) {
+export async function registrarVecino({ nombre, dni, correo, celular, sector, nacimiento, tutorNombre, tutorCelular, clave }) {
   const { error } = await supabase.auth.signUp({
     email: aCorreoInterno(dni), // el vecino ingresa con su DNI
     password: clave,
     options: {
       data: {
-        nombre, dni, celular, acepto: true, sector, nacimiento,
+        nombre, dni, correo: correo || null, celular, acepto: true, sector, nacimiento,
         tutor_nombre: tutorNombre || null,
         tutor_celular: tutorCelular || null,
       },

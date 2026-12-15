@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="overflow-x-hidden">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,9 +39,11 @@
 <body class="relative min-h-screen overflow-x-hidden bg-[var(--suelo)] text-white"
   style="background-image: linear-gradient(135deg, rgba(11,23,16,.93), rgba(20,83,45,.78)), url('img/hero.webp'), linear-gradient(135deg, #0b1710, #14532d); background-size: cover; background-position: center;">
 
-  <!-- Manchas de luz difuminadas -->
-  <div class="pointer-events-none absolute -left-24 top-10 h-96 w-96 rounded-full bg-green-500/25 blur-3xl"></div>
-  <div class="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-yellow-400/15 blur-3xl"></div>
+  <!-- Manchas de luz difuminadas contenidas para no desbordar en móviles -->
+  <div class="pointer-events-none fixed overflow-hidden" style="inset: 0;" aria-hidden="true">
+    <div class="absolute -left-24 top-10 h-96 w-96 rounded-full bg-green-500/25 blur-3xl"></div>
+    <div class="absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-yellow-400/15 blur-3xl"></div>
+  </div>
 
   <header class="relative z-10 mx-auto flex max-w-6xl items-center gap-6 px-5 py-5">
     <a href="index.html" class="mr-auto flex min-w-0 items-center gap-3">
@@ -90,9 +92,9 @@
       <div id="aviso" role="alert" class="mt-4" hidden></div>
 
       <form id="form-ingresar" class="mt-5 flex flex-col gap-4">
-        <label class="flex flex-col gap-1 text-sm font-medium">Tu DNI
-          <input id="in-correo" type="text" inputmode="numeric" required autocomplete="username" class="campo !text-base text-[var(--texto)]" placeholder="8 números">
-          <span class="text-xs text-green-100">Si eres operador del serenazgo, puedes escribir tu correo.</span>
+        <label class="flex flex-col gap-1 text-sm font-medium">DNI o correo
+          <input id="in-correo" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo !text-base text-[var(--texto)]" placeholder="8 números o tu correo">
+          <span class="text-xs text-green-100">Ingresa con tu DNI (8 dígitos) o con tu correo.</span>
         </label>
         <p id="recordado" class="rounded-lg bg-black/25 px-3 py-2 text-sm" hidden>
           Último ingreso en este celular: <span id="recordado-valor" class="font-semibold"></span>.
@@ -118,6 +120,9 @@
         <label class="flex flex-col gap-1 text-sm font-medium">DNI
           <input id="rg-dni" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required class="campo !text-base text-[var(--texto)]">
           <span class="text-xs text-green-100">Con tu DNI y tu contraseña entrarás a la página.</span>
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-medium">Correo electrónico
+          <input id="rg-correo" type="email" required autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo !text-base text-[var(--texto)]" placeholder="tucorreo@ejemplo.com">
         </label>
         <label class="flex flex-col gap-1 text-sm font-medium">Celular
           <input id="rg-celular" type="tel" inputmode="numeric" pattern="9[0-9]{8}" title="9 dígitos, empieza con 9" maxlength="9" required autocomplete="tel" class="campo !text-base text-[var(--texto)]">

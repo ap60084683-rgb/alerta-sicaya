@@ -40,16 +40,16 @@ export const urlRuta = (lat, lng, origen = null) => {
 // Configura las capas de Leaflet con vista Satélite (con nombres de calles/lugares) y Calles (OSM)
 export function agregarCapasMapa(L, mapa, { defecto = "satelite" } = {}) {
   const sateliteBase = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-    maxNativeZoom: 18,
+    maxNativeZoom: 17,
     maxZoom: 19,
     attribution: "&copy; Esri",
   });
   const sateliteCalles = L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", {
-    maxNativeZoom: 18,
+    maxNativeZoom: 17,
     maxZoom: 19,
   });
   const sateliteLugares = L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
-    maxNativeZoom: 18,
+    maxNativeZoom: 17,
     maxZoom: 19,
   });
   const satelite = L.layerGroup([sateliteBase, sateliteCalles, sateliteLugares]);

@@ -67,6 +67,7 @@ formularios.registro.onsubmit = async (e) => {
     await registrarVecino({
       nombre: $("rg-nombre").value.trim(),
       dni: $("rg-dni").value.trim(),
+      correo: $("rg-correo").value.trim().toLowerCase(),
       celular: $("rg-celular").value.trim(),
       sector: $("rg-sector").value,
       nacimiento: $("rg-nacimiento").value,
