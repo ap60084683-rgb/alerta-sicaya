@@ -27,6 +27,7 @@ body {
   font-size: 1rem;
 }
 .campo:focus { border-color: var(--verde); }
+.bg-\[\#f5f7f2\] { background-color: #f5f7f2; }
 
 :focus-visible { outline: 3px solid var(--maiz); outline-offset: 2px; }
 
@@ -91,7 +92,7 @@ body {
 body.con-chip-instalar { padding-bottom: 4.5rem; }
 body.con-chip-instalar .banner-instalar { bottom: calc(72px + env(safe-area-inset-bottom)); }
 
-/* Modo día / modo noche (solo en las pantallas con data-temable="si") */
+/* Modo día / modo noche */
 :root { --tarjeta-boton: #ffffff; --texto-boton: #12201a; }
 html[data-tema="noche"] { --tarjeta-boton: #13241b; --texto-boton: #e8f1ea; color-scheme: dark; }
 
@@ -102,6 +103,7 @@ html[data-tema="noche"] { --tarjeta-boton: #13241b; --texto-boton: #e8f1ea; colo
 }
 body[data-temable] { padding-bottom: 4.5rem; }
 html[data-tema="noche"] .boton-tema { background: #13241b; color: #e8f1ea; border-color: #1f3a2b; }
+body.dash-shell .boton-tema { left: auto; right: 12px; }
 
 html[data-tema="noche"] body[data-temable] { background: #0b1710; color: #e8f1ea; }
 html[data-tema="noche"] body[data-temable] .bg-white { background-color: #13241b !important; }
@@ -109,9 +111,12 @@ html[data-tema="noche"] body[data-temable] .border-\[\#cbd5c8\] { border-color: 
 html[data-tema="noche"] body[data-temable] .text-slate-700,
 html[data-tema="noche"] body[data-temable] .text-slate-600 { color: #b6c9bb !important; }
 html[data-tema="noche"] body[data-temable] .bg-slate-200 { background-color: #1f3a2b !important; }
+html[data-tema="noche"] body[data-temable] .bg-\[\#f5f7f2\] { background-color: #13241b !important; }
+html[data-tema="noche"] body[data-temable] .border-\[\#1f3a2b\] { border-color: #1f3a2b !important; }
 html[data-tema="noche"] body[data-temable] .text-\[var\(--verde\)\] { color: #86efac !important; }
 html[data-tema="noche"] body[data-temable] .border-\[var\(--verde\)\] { border-color: #4ade80 !important; }
 html[data-tema="noche"] body[data-temable] .text-green-900 { color: #bbf7d0 !important; }
+html[data-tema="noche"] body[data-temable] .text-green-800 { color: #86efac !important; }
 html[data-tema="noche"] body[data-temable] .bg-red-100 { background-color: #3b1414 !important; }
 html[data-tema="noche"] body[data-temable] .text-red-900 { color: #fecaca !important; }
 html[data-tema="noche"] body[data-temable] .campo { background: #0f1d15; color: #e8f1ea; border-color: #1f3a2b; }
@@ -119,6 +124,43 @@ html[data-tema="noche"] body[data-temable] .leaflet-tile { filter: brightness(0.
 /* Las zonas que ya son oscuras (menú y portada) no se tocan */
 html[data-tema="noche"] body[data-temable] .zona-oscura .bg-white { background-color: #ffffff !important; }
 html[data-tema="noche"] body[data-temable] .zona-oscura .text-\[var\(--verde\)\] { color: #14532d !important; }
+
+html[data-tema="dia"] body.login-shell {
+  background-image: linear-gradient(135deg, rgba(245, 247, 242, 0.94), rgba(226, 241, 230, 0.88)), url("img/hero.webp"), linear-gradient(135deg, #f5f7f2, #dcefe0) !important;
+  color: #12201a;
+}
+html[data-tema="dia"] body.login-shell .text-white,
+html[data-tema="dia"] body.login-shell .text-white\/80 { color: #12201a !important; }
+html[data-tema="dia"] body.login-shell .text-green-100 { color: #365b42 !important; }
+html[data-tema="dia"] body.login-shell .bg-white\/10 { background-color: rgba(255, 255, 255, 0.76) !important; }
+html[data-tema="dia"] body.login-shell .bg-black\/25 { background-color: rgba(20, 83, 45, 0.12) !important; }
+
+html[data-tema="dia"] body.comunidad-shell .comunidad-aviso {
+  background: #ffffff;
+  color: #12201a;
+}
+
+html[data-tema="noche"] body.dash-shell { background: #0b1710; color: #e8f1ea; }
+html[data-tema="noche"] body.dash-shell .dash-sidebar,
+html[data-tema="noche"] body.dash-shell .dash-card,
+html[data-tema="noche"] body.dash-shell .dash-kpi,
+html[data-tema="noche"] body.dash-shell header.bg-white {
+  background-color: #13241b !important;
+  border-color: #1f3a2b !important;
+}
+html[data-tema="noche"] body.dash-shell .dash-nav-link { color: #b6c9bb; }
+html[data-tema="noche"] body.dash-shell .dash-nav-link:hover,
+html[data-tema="noche"] body.dash-shell .dash-nav-link.activo {
+  background: #1f3a2b;
+  color: #bbf7d0;
+}
+html[data-tema="noche"] body.dash-shell .dash-barra-vacia {
+  background: repeating-linear-gradient(-45deg, #1f3a2b, #1f3a2b 4px, #13241b 4px, #13241b 8px);
+}
+html[data-tema="noche"] body.dash-shell .dialogo-confirmar {
+  background: #13241b;
+  color: #e8f1ea;
+}
 
 /* Ventanas de confirmación propias (reemplazan a confirm() y alert()) */
 .dialogo-confirmar { border: 0; border-radius: 16px; padding: 20px; width: 90vw; max-width: 22rem; background: #ffffff; color: #12201a; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4); font-size: 1rem; }

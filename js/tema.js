@@ -27,6 +27,12 @@ if (document.body.dataset.temable === "si") {
     boton.setAttribute("aria-label", noche ? "Cambiar a modo día" : "Cambiar a modo noche");
   };
 
+  addEventListener("storage", (evento) => {
+    if (evento.key !== CLAVE) return;
+    aplicar(evento.newValue === "noche" ? "noche" : "dia");
+    pintar();
+  });
+
   boton.onclick = () => {
     const nuevo = document.documentElement.dataset.tema === "noche" ? "dia" : "noche";
     aplicar(nuevo);

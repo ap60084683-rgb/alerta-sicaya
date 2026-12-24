@@ -123,7 +123,7 @@ function tarjeta(r) {
   const li = document.createElement("li");
   const g = gravedadDe(r.gravedad);
   const est = estiloEstado(r.estado);
-  li.className = "flex flex-col gap-3 rounded-xl border border-[#1f3a2b] border-l-8 bg-[#13241b] p-4";
+  li.className = "flex flex-col gap-3 rounded-xl border border-[#cbd5c8] border-l-8 bg-white p-4";
   li.style.borderLeftColor = g.color;
 
   // 1. Cabecera: tipo + tiempo a la izquierda, insignias a la derecha
@@ -135,7 +135,7 @@ function tarjeta(r) {
   tipo.className = "titulo text-xl font-extrabold leading-tight";
   tipo.textContent = r.tipo;
   const cuando = document.createElement("span");
-  cuando.className = "text-sm text-green-100/80";
+  cuando.className = "text-sm text-slate-600";
   cuando.textContent = `Reportado ${haceCuanto(r.creadoEn)}`;
   titular.append(tipo, cuando);
 
@@ -165,7 +165,7 @@ function tarjeta(r) {
   // 2. Detalle del incidente y lugar (si existe)
   if (r.lugar || r.texto) {
     const detalleCaja = document.createElement("div");
-    detalleCaja.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col gap-1 text-sm";
+    detalleCaja.className = "rounded-lg border border-[#cbd5c8] bg-[#f5f7f2] p-3 flex flex-col gap-1 text-sm";
     if (r.lugar) {
       const sitio = document.createElement("p");
       sitio.className = "font-bold text-[var(--maiz)]";
@@ -174,7 +174,7 @@ function tarjeta(r) {
     }
     if (r.texto) {
       const texto = document.createElement("p");
-      texto.className = "font-semibold text-white";
+      texto.className = "font-semibold text-slate-700";
       texto.textContent = `"${r.texto}"`;
       detalleCaja.append(texto);
     }
@@ -188,7 +188,7 @@ function tarjeta(r) {
 
     if (r.lat != null && r.lng != null) {
       const lugar = document.createElement("div");
-      lugar.className = "rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-3 flex flex-col justify-between gap-3 text-sm";
+      lugar.className = "rounded-lg border border-[#cbd5c8] bg-[#f5f7f2] p-3 flex flex-col justify-between gap-3 text-sm";
 
       const info = document.createElement("div");
       info.className = "flex flex-col gap-1";
@@ -197,10 +197,10 @@ function tarjeta(r) {
       etiqueta.textContent = "UBICACIÓN COMPARTIDA";
       const imprecisa = !r.ubicacionManual && r.precisionM && r.precisionM > 100;
       const detalle = document.createElement("p");
-      detalle.className = imprecisa ? "font-semibold text-red-300" : "font-semibold text-green-100";
+      detalle.className = imprecisa ? "font-semibold text-red-900" : "font-semibold text-green-900";
       detalle.textContent = textoPrecision(r) + (imprecisa ? " (aproximada)" : "");
       const coordenadas = document.createElement("p");
-      coordenadas.className = "text-xs text-green-100/70";
+      coordenadas.className = "text-xs text-slate-600";
       coordenadas.textContent = `Coordenadas: ${Number(r.lat).toFixed(6)}, ${Number(r.lng).toFixed(6)}`;
       info.append(etiqueta, detalle, coordenadas);
 
@@ -238,7 +238,7 @@ function tarjeta(r) {
     if (r.foto) {
       const ver = document.createElement("button");
       ver.type = "button";
-      ver.className = "w-full overflow-hidden rounded-lg border border-[#1f3a2b] bg-[var(--suelo)] p-2 flex flex-col gap-2 text-left hover:brightness-110";
+      ver.className = "w-full overflow-hidden rounded-lg border border-[#cbd5c8] bg-[#f5f7f2] p-2 flex flex-col gap-2 text-left hover:brightness-110";
       ver.setAttribute("aria-label", "Ver foto en grande");
       const mini = document.createElement("img");
       mini.src = r.foto;
@@ -259,7 +259,7 @@ function tarjeta(r) {
 
   // 4. Pie: estado de respuesta vecinal y acción para acudir
   const pie = document.createElement("div");
-  pie.className = "flex flex-wrap items-center justify-between gap-3 border-t border-[#1f3a2b] pt-3";
+  pie.className = "flex flex-wrap items-center justify-between gap-3 border-t border-[#cbd5c8] pt-3";
   const camino = document.createElement("p");
   camino.className = "text-sm font-semibold text-[var(--verde-vivo)]";
   camino.textContent = r.enCamino === 0 ? "Nadie ha salido todavía" : `${r.enCamino} en camino o ya en el lugar`;
