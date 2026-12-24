@@ -1,4 +1,4 @@
-// Alarma sonora de emergencia estilo alerta estatal (SISMATE) / sirena de simulacro.
+// Alarma sonora oficial tipo alerta de sismo en celular (patrón SISMATE / WEA: 853 Hz + 960 Hz).
 // Se genera por síntesis en el navegador (funciona offline, sin archivos MP3).
 let audio = null;
 let salida = null;
@@ -8,14 +8,14 @@ async function prepararAudio() {
   audio ??= new (window.AudioContext || window.webkitAudioContext)();
   if (!salida) {
     const compresor = audio.createDynamicsCompressor();
-    compresor.threshold.value = -12;
-    compresor.knee.value = 12;
-    compresor.ratio.value = 8;
-    compresor.attack.value = 0.003;
-    compresor.release.value = 0.15;
+    compresor.threshold.value = -10;
+    compresor.knee.value = 10;
+    compresor.ratio.value = 10;
+    compresor.attack.value = 0.002;
+    compresor.release.value = 0.12;
 
     salida = audio.createGain();
-    salida.gain.value = 0.85;
+    salida.gain.value = 0.9;
     salida.connect(compresor).connect(audio.destination);
   }
   if (audio.state !== "running") {
@@ -25,8 +25,7 @@ async function prepararAudio() {
   }
 }
 
-// En teléfonos, el navegador puede suspender el audio al cambiar de pestaña o bloquear pantalla;
-// al tocar cualquier parte de la pantalla, lo reactivamos automáticamente si la alarma estaba encendida.
+// En teléfonos, al tocar cualquier parte de la pantalla reactiva el audio si fue suspendido
 if (typeof document !== "undefined") {
   const reactivar = () => {
     if (activo && audio && audio.state !== "running") {
@@ -42,7 +41,6 @@ export async function alternarSonido() {
   if (!activo) {
     activo = true;
     await prepararAudio();
-    // Pide permiso de notificaciones como respaldo cuando el teléfono está en segundo plano
     try {
       if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission().catch(() => {});
@@ -56,16 +54,16 @@ export async function alternarSonido() {
   return activo;
 }
 
-// Pulso de doble tono disonante (853 Hz + 960 Hz), estándar de alertas de emergencia (EAS / SISMATE)
-function dobleTono(inicio, duracion) {
+// Doble tono oficial de alerta sísmica / SISMATE (853 Hz + 960 Hz simultáneos)
+function pulsoSismo(inicio, duracion) {
   [853, 960].forEach((freq) => {
     const osc = audio.createOscillator();
     const env = audio.createGain();
-    osc.type = "sawtooth";
+    osc.type = "square";
     osc.frequency.setValueAtTime(freq, inicio);
     env.gain.setValueAtTime(0.0001, inicio);
-    env.gain.exponentialRampToValueAtTime(0.42, inicio + 0.02);
-    env.gain.setValueAtTime(0.42, inicio + duracion - 0.03);
+    env.gain.exponentialRampToValueAtTime(0.45, inicio + 0.015);
+    env.gain.setValueAtTime(0.45, inicio + duracion - 0.02);
     env.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion);
     osc.connect(env).connect(salida);
     osc.start(inicio);
@@ -73,47 +71,27 @@ function dobleTono(inicio, duracion) {
   });
 }
 
-// Sirena modulada (sube y baja entre 520 Hz y 1180 Hz) estilo alarma de simulacro
-function sirena(inicio, duracion) {
-  const osc = audio.createOscillator();
-  const env = audio.createGain();
-  osc.type = "sawtooth";
-  const mitad = inicio + duracion / 2;
-  osc.frequency.setValueAtTime(520, inicio);
-  osc.frequency.exponentialRampToValueAtTime(1180, mitad);
-  osc.frequency.exponentialRampToValueAtTime(520, inicio + duracion);
-
-  env.gain.setValueAtTime(0.0001, inicio);
-  env.gain.exponentialRampToValueAtTime(0.75, inicio + 0.04);
-  env.gain.setValueAtTime(0.75, inicio + duracion - 0.05);
-  env.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion);
-
-  osc.connect(env).connect(salida);
-  osc.start(inicio);
-  osc.stop(inicio + duracion + 0.01);
-}
-
 export async function sonar(prueba = false) {
   if (!activo) return;
   await prepararAudio();
   if (!audio || !salida) return;
   const t = audio.currentTime;
-  salida.gain.setValueAtTime(0.85, t);
+  salida.gain.setValueAtTime(0.9, t);
 
   if (prueba) {
-    // Prueba rápida (~1.2 s) al activar el botón
-    dobleTono(t, 0.45);
-    sirena(t + 0.55, 0.7);
+    // Prueba rápida (~1.1 s) con la cadencia de sismo al activar el botón
+    pulsoSismo(t, 0.5);
+    pulsoSismo(t + 0.62, 0.35);
     return;
   }
 
-  // Alerta real (~4.4 s): 3 ráfagas SISMATE + 2 ciclos de sirena de simulacro
-  dobleTono(t, 0.5);
-  dobleTono(t + 0.62, 0.5);
-  dobleTono(t + 1.24, 0.5);
-  sirena(t + 1.85, 1.15);
-  sirena(t + 3.1, 1.15);
-  navigator.vibrate?.([400, 150, 400, 150, 600]);
+  // Cadencia SISMATE / WEA de sismo (~4.5 s): largo - corto - corto - largo - largo
+  pulsoSismo(t, 0.9);
+  pulsoSismo(t + 1.08, 0.45);
+  pulsoSismo(t + 1.68, 0.45);
+  pulsoSismo(t + 2.3, 0.9);
+  pulsoSismo(t + 3.38, 0.9);
+  navigator.vibrate?.([900, 180, 450, 150, 450, 170, 900, 180, 900]);
 }
 
 export function notificarEnTelefono(titulo, cuerpo) {

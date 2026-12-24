@@ -48,7 +48,7 @@ formularios.ingresar.onsubmit = async (e) => {
       location.href = "cambiar-clave.html";
       return;
     }
-    if (u.rol === "admin") {
+    if (u.rol === "admin" || u.rol === "subadmin") {
       location.href = "panel.html";
       return;
     }
@@ -88,7 +88,7 @@ mostrar("ingresar");
 const sesion = await usuarioActual();
 if (sesion) {
   const destino = sesion.debeCambiarClave ? "cambiar-clave.html"
-    : sesion.rol === "admin" ? "panel.html"
+    : sesion.rol === "admin" || sesion.rol === "subadmin" ? "panel.html"
     : sesion.rol === "respondedor" ? "comunidad.html"
     : "reporte.html";
   $("sesion-nombre").textContent = sesion.nombre;

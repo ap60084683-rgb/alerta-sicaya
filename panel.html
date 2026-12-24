@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>document.documentElement.dataset.tema = (function () { try { return localStorage.getItem("as_tema") === "noche" ? "noche" : "dia"; } catch (e) { return "dia"; } })();</script>
-  <title>Panel del serenazgo - Alerta Sicaya</title>
+  <title>Central de monitoreo - Alerta Sicaya</title>
+  <script src="js/tema-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://kxihtlcrdofsljhtpmxb.supabase.co" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap"></noscript>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="css/tailwind.css">
   <link rel="stylesheet" href="css/estilos.css">
   <link rel="manifest" href="manifest.webmanifest">
@@ -22,85 +21,224 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 </head>
-<body class="min-h-screen bg-[var(--suelo)] text-white">
+<body class="dash-shell">
 
-  <header class="bg-[var(--verde)] border-b-4 border-[var(--maiz)] px-5 py-3 flex items-center gap-4">
-    <img src="img/logo-sicaya.png" alt="" class="h-12 w-auto rounded" onerror="this.style.display='none'">
-    <div class="mr-auto">
-      <h1 class="titulo text-xl font-extrabold leading-tight">Central de monitoreo</h1>
-      <p class="text-sm text-green-100">Alerta Sicaya</p>
+  <!-- Barra lateral estilo Dashboard -->
+  <aside id="sidebar" class="dash-sidebar">
+    <div class="flex items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-3">
+        <img src="img/logo-sicaya.png" alt="" width="40" height="40" class="h-10 w-auto rounded">
+        <div>
+          <p class="titulo text-lg font-extrabold leading-tight text-[var(--verde)]">Alerta Sicaya</p>
+          <p class="text-xs text-slate-600">Central de monitoreo</p>
+        </div>
+      </a>
+      <button id="cerrar-menu" type="button" class="md:hidden rounded-lg border border-[#cbd5c8] px-2 py-1 text-xs font-bold">✕</button>
     </div>
-    <button id="sonido" class="rounded-lg bg-[var(--maiz)] px-3 py-1.5 text-sm font-semibold text-[var(--suelo)]">Activar sonido</button>
-    <p id="operador" class="text-sm hidden sm:block"></p>
-    <button id="salir" class="rounded-lg border border-green-200/60 px-3 py-1.5 text-sm font-semibold hover:bg-white/10">Cerrar sesión</button>
-  </header>
 
-  <main class="max-w-4xl mx-auto px-5 py-8 flex flex-col gap-8">
+    <div class="flex flex-col gap-1">
+      <p class="px-3 text-xs font-bold tracking-wide text-slate-600">MENÚ</p>
+      <a href="#resumen" class="dash-nav-link activo"><span>Dashboard</span></a>
+      <a href="#alertas-seccion" class="dash-nav-link">
+        <span>Alertas</span>
+        <span id="nav-nuevas" class="rounded-full bg-[var(--verde)] px-2 py-1 text-xs font-bold text-white">0</span>
+      </a>
+      <a href="#mapa-seccion" class="dash-nav-link"><span>Mapa en vivo</span></a>
+      <a href="#solicitudes-seccion" class="dash-nav-link">
+        <span>Solicitudes</span>
+        <span id="nav-pendientes" class="rounded-full bg-[var(--maiz)] px-2 py-1 text-xs font-bold text-[var(--texto)]">0</span>
+      </a>
+      <a href="#vecinos-seccion" class="dash-nav-link"><span>Equipo y vecinos</span></a>
+      <a href="#lugares-seccion" class="dash-nav-link"><span>Lugares conocidos</span></a>
+    </div>
 
-    <section class="grid grid-cols-3 gap-3">
-      <div class="rounded-xl bg-[#13241b] border border-[#1f3a2b] p-4">
-        <p class="text-sm text-green-100/80">Nuevas</p>
-        <p id="n-nuevas" class="titulo text-4xl font-extrabold text-red-400">0</p>
+    <div class="flex flex-col gap-2">
+      <p class="px-3 text-xs font-bold tracking-wide text-slate-600">GENERAL</p>
+      <button id="sonido" type="button" class="w-full rounded-lg bg-[var(--maiz)] px-3 py-2 text-sm font-bold text-[var(--texto)] hover:brightness-105">Activar sonido</button>
+      <a href="comunidad.html" class="w-full rounded-lg border border-[#cbd5c8] px-3 py-2 text-center text-sm font-semibold text-[var(--verde)] hover:bg-green-50">Ver Red comunitaria</a>
+      <button id="salir" type="button" class="w-full rounded-lg border border-[#cbd5c8] px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-green-50">Cerrar sesión</button>
+    </div>
+
+    <div class="dash-turno">
+      <p class="text-xs font-bold tracking-wide text-[var(--maiz)]">EN TURNO</p>
+      <p id="rol-etiqueta" class="titulo mt-1 text-base font-extrabold">Operador</p>
+      <p class="mt-1 text-xs text-green-100/80">Escuchando reportes de Sicaya en tiempo real.</p>
+    </div>
+  </aside>
+
+  <!-- Contenido principal -->
+  <div class="flex-1 flex flex-col min-w-0">
+
+    <!-- Barra superior -->
+    <header class="bg-white border-b border-[#cbd5c8] px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-1 min-w-0">
+        <button id="abrir-menu" type="button" class="md:hidden rounded-lg border border-[#cbd5c8] px-3 py-2 text-sm font-bold text-[var(--verde)]">Menú</button>
+        <input id="buscar-alerta" type="search" placeholder="Buscar alerta por tipo, vecino, lugar o texto..." class="campo max-w-md !py-2 text-sm">
       </div>
-      <div class="rounded-xl bg-[#13241b] border border-[#1f3a2b] p-4">
-        <p class="text-sm text-green-100/80">En proceso</p>
-        <p id="n-proceso" class="titulo text-4xl font-extrabold text-[var(--maiz)]">0</p>
+      <div class="flex items-center gap-3">
+        <div id="operador-inicial" class="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--verde)] text-sm font-extrabold text-white">A</div>
+        <div class="hidden sm:block">
+          <p id="operador" class="text-sm font-bold leading-tight text-[var(--texto)]"></p>
+          <p id="operador-rol" class="text-xs text-slate-600"></p>
+        </div>
       </div>
-      <div class="rounded-xl bg-[#13241b] border border-[#1f3a2b] p-4">
-        <p class="text-sm text-green-100/80">Resueltas</p>
-        <p id="n-resueltas" class="titulo text-4xl font-extrabold text-[var(--verde-vivo)]">0</p>
-      </div>
-    </section>
+    </header>
 
-    <section class="flex flex-col gap-4">
-      <h2 class="titulo text-2xl font-bold">Mapa en vivo</h2>
-      <div id="mapa" class="relative z-0 h-80 w-full overflow-hidden rounded-xl border border-[#1f3a2b] md:h-[26rem]"></div>
-      <h2 class="titulo text-2xl font-bold">Alertas</h2>
-      <ul id="alertas" class="flex flex-col gap-3"></ul>
-      <p id="sin-alertas" class="rounded-xl border border-dashed border-[#1f3a2b] p-6 text-green-100/80" hidden>
-        Sin alertas por ahora. Cuando un vecino envíe un reporte, aparecerá aquí al instante.
-      </p>
-    </section>
+    <main class="mx-auto w-full max-w-6xl px-5 py-6 flex flex-col gap-6">
 
-    <section class="flex flex-col gap-4">
-      <h2 class="titulo text-2xl font-bold">Solicitudes de vecinos</h2>
-      <p class="text-sm text-green-100/80">
-        <span id="n-pendientes" class="font-bold text-[var(--maiz)]">0</span> pendientes,
-        <span id="n-aprobados" class="font-bold text-[var(--verde-vivo)]">0</span> aprobados
-      </p>
-      <ul id="lista" class="flex flex-col gap-3"></ul>
-      <p id="vacio" class="rounded-xl border border-dashed border-[#1f3a2b] p-6 text-green-100/80" hidden>
-        No hay solicitudes pendientes. Cuando un vecino cree su cuenta, aparecerá aquí.
-      </p>
-    </section>
+      <!-- Título y acciones rápidas -->
+      <section id="resumen" class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="titulo text-3xl font-extrabold text-[var(--texto)]">Dashboard de Seguridad</h1>
+          <p class="text-sm text-slate-600">Resumen en vivo de emergencias, equipo y respuesta en el Distrito de Sicaya.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a href="#lugares-seccion" class="rounded-full bg-[var(--verde)] px-5 py-2.5 text-sm font-bold text-white hover:brightness-110">+ Registrar lugar</a>
+          <a href="#alertas-seccion" class="rounded-full border border-[#cbd5c8] bg-white px-5 py-2.5 text-sm font-bold text-[var(--texto)] hover:bg-green-50">Ir a alertas</a>
+        </div>
+      </section>
 
-    <section class="flex flex-col gap-4">
-      <h2 class="titulo text-2xl font-bold">Vecinos con acceso</h2>
-      <ul id="vecinos" class="flex flex-col gap-3"></ul>
-    </section>
+      <!-- 4 Tarjetas KPI (como la imagen) -->
+      <section class="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div class="dash-kpi-principal flex flex-col justify-between gap-2">
+          <p class="text-sm font-semibold text-green-100">Total de alertas</p>
+          <p id="n-total" class="titulo text-4xl font-extrabold">0</p>
+          <p class="text-xs text-[var(--maiz)]">Últimos 7 días y abiertas</p>
+        </div>
+        <div class="dash-kpi flex flex-col justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-600">Nuevas sin atender</p>
+          <p id="n-nuevas" class="titulo text-4xl font-extrabold text-[var(--rojo)]">0</p>
+          <p class="text-xs text-slate-600">Requieren despacho</p>
+        </div>
+        <div class="dash-kpi flex flex-col justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-600">En proceso</p>
+          <p id="n-proceso" class="titulo text-4xl font-extrabold text-[var(--verde)]">0</p>
+          <p class="text-xs text-slate-600">Unidad o red en camino</p>
+        </div>
+        <div class="dash-kpi flex flex-col justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-600">Resueltas</p>
+          <p id="n-resueltas" class="titulo text-4xl font-extrabold text-[var(--verde)]">0</p>
+          <p class="text-xs text-slate-600">Casos atendidos</p>
+        </div>
+      </section>
 
-    <section class="flex flex-col gap-4">
-      <h2 class="titulo text-2xl font-bold">Lugares conocidos</h2>
-      <p class="text-sm text-green-100/80">Los vecinos podrán elegirlos al reportar y el punto quedará exacto. Toca en el mapa de arriba donde está el lugar (o pega sus coordenadas de Google Maps), escribe su nombre y guárdalo.</p>
-      <p id="lugar-punto" class="text-sm font-semibold text-[var(--maiz)]">Aún no tocaste el mapa.</p>
-      <input id="lugar-nombre" type="text" maxlength="80" placeholder="Nombre, por ejemplo: Instituto José María Arguedas" class="campo" style="color: #12201a;">
-      <input id="lugar-coords" type="text" placeholder="Coordenadas de Google Maps (opcional), por ejemplo: -12.015200, -75.280200" class="campo" style="color: #12201a;">
-      <button id="lugar-guardar" type="button" class="self-start rounded-lg bg-[var(--maiz)] px-4 py-2.5 font-semibold text-[var(--suelo)] hover:brightness-105">Guardar lugar</button>
-      <ul id="lugares-lista" class="flex flex-col gap-2"></ul>
-    </section>
+      <!-- Fila Bento: Gráfica semanal + Prioridad actual + Progreso -->
+      <section class="grid gap-4 md:grid-cols-3">
+        <div class="dash-card flex flex-col justify-between gap-3">
+          <div>
+            <h2 class="titulo text-lg font-bold">Actividad semanal</h2>
+            <p class="text-xs text-slate-600">Reportes recibidos en los últimos 7 días</p>
+          </div>
+          <div id="grafica-semana" class="dash-barras"></div>
+        </div>
 
-  </main>
+        <div class="dash-card flex flex-col justify-between gap-3">
+          <div>
+            <h2 class="titulo text-lg font-bold">Prioridad inmediata</h2>
+            <p class="text-xs text-slate-600">Alerta abierta más urgente</p>
+          </div>
+          <div id="ultima-alerta" class="flex flex-col gap-2 text-sm text-slate-700">
+            <p class="text-slate-600">Sin alertas abiertas por ahora.</p>
+          </div>
+        </div>
+
+        <div class="dash-card flex flex-col items-center justify-between gap-2 text-center">
+          <div class="w-full text-left">
+            <h2 class="titulo text-lg font-bold">Atención de casos</h2>
+            <p class="text-xs text-slate-600">Porcentaje de reportes resueltos</p>
+          </div>
+          <svg viewBox="0 0 200 115" class="w-48">
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e2e8e0" stroke-width="18" stroke-linecap="round"></path>
+            <path id="arco-progreso" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#14532d" stroke-width="18" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"></path>
+            <text id="pct-resueltas" x="100" y="92" text-anchor="middle" font-size="28" font-weight="800" fill="#12201a">0%</text>
+          </svg>
+          <div class="flex flex-wrap justify-center gap-3 text-xs text-slate-600">
+            <span>● Verde: Resueltas</span>
+            <span>● Gris: Pendientes</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fila Bento: Mapa Satelital en vivo + Equipo activo -->
+      <section id="mapa-seccion" class="dash-mapa-grid">
+        <div class="dash-card flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="titulo text-xl font-bold">Mapa en vivo (Satélite)</h2>
+            <span class="text-xs text-slate-600">Toca el mapa para fijar un lugar</span>
+          </div>
+          <div id="mapa" class="relative z-0 h-80 w-full overflow-hidden rounded-xl border border-[#cbd5c8] md:h-[24rem]"></div>
+        </div>
+
+        <div class="dash-card flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="titulo text-xl font-bold">Equipo activo</h2>
+            <a href="#vecinos-seccion" class="rounded-full border border-[#cbd5c8] px-3 py-1 text-xs font-bold text-[var(--verde)] hover:bg-green-50">Gestionar</a>
+          </div>
+          <ul id="equipo-lista" class="flex flex-col gap-2 text-sm"></ul>
+        </div>
+      </section>
+
+      <!-- Alertas en detalle -->
+      <section id="alertas-seccion" class="flex flex-col gap-4">
+        <h2 class="titulo text-2xl font-bold">Alertas recientes</h2>
+        <ul id="alertas" class="flex flex-col gap-4"></ul>
+        <p id="sin-alertas" class="dash-card border-dashed text-slate-600" hidden>
+          Sin alertas por ahora. Cuando un vecino envíe un reporte, aparecerá aquí al instante.
+        </p>
+      </section>
+
+      <!-- Solicitudes de vecinos -->
+      <section id="solicitudes-seccion" class="dash-card flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="titulo text-2xl font-bold">Solicitudes de vecinos</h2>
+          <p class="text-sm text-slate-600">
+            <span id="n-pendientes" class="font-bold text-[var(--verde)]">0</span> pendientes ·
+            <span id="n-aprobados" class="font-bold text-[var(--verde)]">0</span> aprobados
+          </p>
+        </div>
+        <ul id="lista" class="flex flex-col gap-3"></ul>
+        <p id="vacio" class="rounded-xl border border-dashed border-[#cbd5c8] p-5 text-sm text-slate-600" hidden>
+          No hay solicitudes pendientes. Cuando un vecino cree su cuenta, aparecerá aquí.
+        </p>
+      </section>
+
+      <!-- Vecinos con acceso y roles -->
+      <section id="vecinos-seccion" class="dash-card flex flex-col gap-4">
+        <div>
+          <h2 class="titulo text-2xl font-bold">Vecinos con acceso y roles</h2>
+          <p class="text-xs text-slate-600">Asigna quién pertenece a la Red comunitaria o al equipo de Subadministradores.</p>
+        </div>
+        <ul id="vecinos" class="flex flex-col gap-3"></ul>
+      </section>
+
+      <!-- Lugares conocidos -->
+      <section id="lugares-seccion" class="dash-card flex flex-col gap-4">
+        <div>
+          <h2 class="titulo text-2xl font-bold">Lugares conocidos</h2>
+          <p class="text-sm text-slate-600">Los vecinos podrán elegirlos al reportar y el punto quedará exacto. Toca el mapa de arriba o pega sus coordenadas de Google Maps.</p>
+        </div>
+        <p id="lugar-punto" class="text-sm font-semibold text-[var(--verde)]">Aún no tocaste el mapa.</p>
+        <div class="grid gap-3 md:grid-cols-2">
+          <input id="lugar-nombre" type="text" maxlength="80" placeholder="Nombre, por ejemplo: Instituto José María Arguedas" class="campo">
+          <input id="lugar-coords" type="text" placeholder="Coordenadas (opcional), por ejemplo: -12.015200, -75.280200" class="campo">
+        </div>
+        <button id="lugar-guardar" type="button" class="self-start rounded-lg bg-[var(--verde)] px-5 py-2.5 text-sm font-bold text-white hover:brightness-110">Guardar lugar</button>
+        <ul id="lugares-lista" class="flex flex-col gap-2"></ul>
+      </section>
+
+    </main>
+  </div>
 
   <div id="aviso-alerta" role="alert" class="fixed left-1/2 top-4 z-[2000] -translate-x-1/2 rounded-xl bg-[var(--rojo)] px-6 py-3 font-semibold text-white shadow-2xl" hidden></div>
 
-  <dialog id="dlg-clave" class="w-[92vw] max-w-md rounded-xl bg-[var(--suelo)] p-5 text-white backdrop:bg-black/70">
-    <h3 class="titulo text-xl font-bold">Contraseña temporal</h3>
-    <p id="dlg-nombre" class="mt-1 text-sm text-green-100"></p>
-    <p id="dlg-valor" class="titulo my-4 text-center text-5xl font-extrabold tracking-widest text-[var(--maiz)]"></p>
-    <p class="text-sm">Díctasela al vecino por llamada o escríbele por WhatsApp. Esta pantalla no la vuelve a mostrar. Al ingresar, el sistema le pedirá crear una contraseña nueva.</p>
+  <dialog id="dlg-clave" class="w-[92vw] max-w-md rounded-xl bg-white p-5 text-[var(--texto)] shadow-2xl backdrop:bg-black/70">
+    <h3 class="titulo text-xl font-bold text-[var(--verde)]">Contraseña temporal</h3>
+    <p id="dlg-nombre" class="mt-1 text-sm text-slate-600"></p>
+    <p id="dlg-valor" class="titulo my-4 text-center text-5xl font-extrabold tracking-widest text-[var(--verde)]"></p>
+    <p class="text-sm text-slate-700">Díctasela al vecino por llamada o escríbele por WhatsApp. Esta pantalla no la vuelve a mostrar.</p>
     <div class="mt-4 flex gap-2">
-      <button id="dlg-copiar" class="rounded-lg bg-[var(--maiz)] px-4 py-2 font-semibold text-[var(--suelo)]">Copiar</button>
-      <button id="dlg-cerrar" class="rounded-lg border border-green-200/60 px-4 py-2 font-semibold">Cerrar</button>
+      <button id="dlg-copiar" class="rounded-lg bg-[var(--maiz)] px-4 py-2 font-semibold text-[var(--texto)]">Copiar</button>
+      <button id="dlg-cerrar" class="rounded-lg border border-[#cbd5c8] px-4 py-2 font-semibold">Cerrar</button>
     </div>
   </dialog>
 

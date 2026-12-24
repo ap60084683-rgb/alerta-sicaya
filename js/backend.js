@@ -183,7 +183,7 @@ export async function listarPendientes() {
 }
 
 export async function contarVecinos() {
-  const { data, error } = await supabase.from("perfiles").select("estado").in("rol", ["vecino", "respondedor"]);
+  const { data, error } = await supabase.from("perfiles").select("estado").in("rol", ["vecino", "respondedor", "subadmin"]);
   if (error) fallar(error);
   return {
     pendientes: data.filter((v) => v.estado === "pendiente").length,
@@ -204,7 +204,7 @@ export async function listarVecinos() {
   const { data, error } = await supabase
     .from("perfiles")
     .select("id, nombre, dni, celular, estado, rol")
-    .in("rol", ["vecino", "respondedor"])
+    .in("rol", ["vecino", "respondedor", "subadmin"])
     .in("estado", ["aprobado", "suspendido"])
     .order("nombre");
   if (error) fallar(error);
@@ -355,6 +355,8 @@ async function cambiarRol(id, rol) {
 
 export const designarRespondedor = (id) => cambiarRol(id, "respondedor");
 export const quitarRespondedor = (id) => cambiarRol(id, "vecino");
+export const designarSubadmin = (id) => cambiarRol(id, "subadmin");
+export const quitarSubadmin = (id) => cambiarRol(id, "vecino");
 
 // Solo alertas abiertas y sin datos personales de quien reportó
 export async function alertasComunidad() {

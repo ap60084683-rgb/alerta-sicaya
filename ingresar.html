@@ -14,7 +14,7 @@
         var ultimo = Number(sessionStorage.getItem("as_atajo") || 0);
         if (rol && hayToken && Date.now() - ultimo > 10000) { // el plazo evita dar vueltas si la sesión ya no sirve
           sessionStorage.setItem("as_atajo", String(Date.now()));
-          location.replace(rol === "admin" ? "panel.html" : rol === "respondedor" ? "comunidad.html" : "reporte.html");
+          location.replace(rol === "admin" || rol === "subadmin" ? "panel.html" : rol === "respondedor" ? "comunidad.html" : "reporte.html");
         }
       } catch (e) { /* sin almacenamiento */ }
     })();

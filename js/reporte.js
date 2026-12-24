@@ -35,7 +35,7 @@ if (!yo) {
   location.replace("ingresar.html");
 } else if (yo.debeCambiarClave) {
   location.replace("cambiar-clave.html");
-} else if (yo.rol === "admin") {
+} else if (yo.rol === "admin" || yo.rol === "subadmin") {
   location.replace("panel.html");
 } else {
   $("vecino").textContent = yo.nombre;

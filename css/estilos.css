@@ -128,3 +128,48 @@ html[data-tema="noche"] body[data-temable] .zona-oscura .text-\[var\(--verde\)\]
 .dialogo-botones button { border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; cursor: pointer; }
 .dialogo-botones .principal { background: #14532d; color: #ffffff; }
 .dialogo-botones .secundario { background: #e5e7eb; color: #12201a; }
+
+
+/* ---------- Dashboard Central de Monitoreo (tema claro estilo bento) ---------- */
+.dash-shell { display: flex; min-height: 100vh; background: #f3f5f1; color: #12201a; }
+.dash-sidebar {
+  width: 256px; flex-shrink: 0; background: #ffffff; border-right: 1px solid #e2e8e0;
+  padding: 20px 16px; display: flex; flex-direction: column; gap: 18px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 40;
+}
+.dash-nav-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 10px; font-size: 0.92rem; font-weight: 600; color: #475569;
+  transition: background 0.15s, color 0.15s;
+}
+.dash-nav-link:hover { background: #f0f7f2; color: #14532d; }
+.dash-nav-link.activo { background: #eef6f0; color: #14532d; border-left: 4px solid #14532d; font-weight: 700; }
+.dash-card { background: #ffffff; border: 1px solid #e2e8e0; border-radius: 16px; padding: 20px; }
+.dash-kpi-principal {
+  background: linear-gradient(135deg, #14532d 0%, #1d6f3d 100%); color: #ffffff;
+  border-radius: 16px; padding: 20px; box-shadow: 0 10px 24px rgba(20, 83, 45, 0.18);
+}
+.dash-kpi { background: #ffffff; border: 1px solid #e2e8e0; border-radius: 16px; padding: 20px; }
+.dash-barras {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;
+  align-items: end; height: 148px; padding-top: 22px;
+}
+.dash-barra-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.dash-barra-pildora {
+  width: 100%; max-width: 34px; border-radius: 9999px; transition: height 0.35s ease;
+  min-height: 18px;
+}
+.dash-barra-vacia {
+  background: repeating-linear-gradient(-45deg, #e7ece6, #e7ece6 4px, #f5f7f2 4px, #f5f7f2 8px);
+}
+.dash-barra-llena { background: linear-gradient(180deg, #22c55e 0%, #14532d 100%); }
+.dash-turno {
+  margin-top: auto; border-radius: 14px; padding: 14px;
+  background: linear-gradient(145deg, #0b1710 0%, #14532d 100%); color: #ffffff;
+}
+.dash-mapa-grid { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .dash-mapa-grid { grid-template-columns: 2fr 1fr; } }
+@media (max-width: 960px) {
+  .dash-sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+  .dash-sidebar.abierto { transform: translateX(0); }
+}

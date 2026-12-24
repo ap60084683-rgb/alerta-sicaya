@@ -29,7 +29,7 @@ $("form").onsubmit = async (e) => {
   $("guardar").disabled = true;
   try {
     await cambiarClave(nueva);
-    location.replace(yo.rol === "admin" ? "panel.html" : yo.rol === "respondedor" ? "comunidad.html" : "reporte.html");
+    location.replace(yo.rol === "admin" || yo.rol === "subadmin" ? "panel.html" : yo.rol === "respondedor" ? "comunidad.html" : "reporte.html");
   } catch (err) {
     aviso(err.message);
   } finally {
