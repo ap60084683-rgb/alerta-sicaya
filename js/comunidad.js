@@ -17,7 +17,7 @@ if (!yo) {
   location.replace("ingresar.html");
 } else if (yo.debeCambiarClave) {
   location.replace("cambiar-clave.html");
-} else if (yo.rol !== "respondedor" && yo.rol !== "admin") {
+} else if (yo.rol !== "respondedor" && yo.rol !== "subadmin" && yo.rol !== "admin") {
   location.replace("reporte.html");
 } else {
   iniciar();
@@ -41,6 +41,9 @@ async function pulsarSonido() {
 function iniciar() {
   iniciarOrigen();
   $("nombre").textContent = yo.nombre;
+  if (yo.rol === "admin" || yo.rol === "subadmin") {
+    $("panel-link").hidden = false;
+  }
   $("salir").onclick = async () => {
     if (!(await confirmar("¿Cerrar sesión? La próxima vez tendrás que escribir tu contraseña otra vez.", { si: "Sí, salir" }))) return;
     await cerrarSesion();

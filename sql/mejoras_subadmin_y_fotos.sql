@@ -1,6 +1,7 @@
 -- Ejecutar UNA SOLA VEZ en Supabase -> SQL Editor
 -- 1) Permite el rol 'subadmin' en perfiles
--- 2) Permite que 'subadmin' atienda reportes y apruebe/suspenda vecinos (sin poder crear/quitar otros subadmin)
+-- 2) Permite que 'subadmin' tenga las funciones del panel administrativo,
+--    atienda reportes y vea la Red comunitaria con sus fotos
 -- 3) Permite que los 'respondedor' vean fotos, lugar, peligro y precisión de alertas abiertas
 
 -- 1. Actualizar restricción de rol en perfiles (si existe un CHECK constraint)
@@ -60,14 +61,27 @@ CREATE POLICY "operadores ven perfiles" ON public.perfiles
   FOR SELECT USING (public.es_operador());
 
 DROP POLICY IF EXISTS "subadmin gestiona vecinos" ON public.perfiles;
-CREATE POLICY "subadmin gestiona vecinos" ON public.perfiles
+DROP POLICY IF EXISTS "operadores gestionan perfiles" ON public.perfiles;
+CREATE POLICY "operadores gestionan perfiles" ON public.perfiles
   FOR UPDATE USING (
-    public.es_operador() AND rol IN ('vecino', 'respondedor')
+    public.es_operador() AND rol <> 'admin'
   )
   WITH CHECK (
-    (SELECT rol FROM public.perfiles WHERE id = auth.uid()) = 'admin'
-    OR rol IN ('vecino', 'respondedor')
+    public.es_operador() AND rol IN ('vecino', 'respondedor', 'subadmin')
   );
+
+DROP POLICY IF EXISTS "operadores ven ubicaciones vivas" ON public.ubicaciones_vivas;
+CREATE POLICY "operadores ven ubicaciones vivas" ON public.ubicaciones_vivas
+  FOR SELECT USING (public.es_operador());
+
+DROP POLICY IF EXISTS "operadores ven respuestas" ON public.respuestas;
+CREATE POLICY "operadores ven respuestas" ON public.respuestas
+  FOR SELECT USING (public.es_operador());
+
+DROP POLICY IF EXISTS "operadores gestionan lugares" ON public.lugares_frecuentes;
+CREATE POLICY "operadores gestionan lugares" ON public.lugares_frecuentes
+  FOR ALL USING (public.es_operador())
+  WITH CHECK (public.es_operador());
 
 -- 4. Permitir que respondedores y subadmin lean fotos del bucket 'evidencias'
 DROP POLICY IF EXISTS "respondedores y operadores ven evidencias" ON storage.objects;

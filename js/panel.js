@@ -169,14 +169,15 @@ function pintarEquipo(vecinos) {
 function tarjetaGestion(v) {
   const suspendido = v.estado === "suspendido";
   const esSubadmin = v.rol === "subadmin";
-  const esAdminPrincipal = yo.rol === "admin";
   const li = document.createElement("li");
   li.className = "rounded-xl bg-[#f5f7f2] border border-[#cbd5c8] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between";
 
   const datos = document.createElement("div");
   const nombre = document.createElement("p");
   nombre.className = "titulo text-lg font-bold text-[var(--texto)]";
-  const etiquetaRol = esSubadmin ? " · Subadministrador" : v.rol === "respondedor" ? " · Red comunitaria" : "";
+  const etiquetaRol = esSubadmin
+    ? " · Subadmin (Junta Directiva + Red comunitaria)"
+    : v.rol === "respondedor" ? " · Red comunitaria" : "";
   nombre.textContent = v.nombre + etiquetaRol + (suspendido ? " (Suspendido)" : "");
   const detalle = document.createElement("p");
   detalle.className = "text-sm text-slate-600";
@@ -185,31 +186,25 @@ function tarjetaGestion(v) {
 
   const acciones = document.createElement("div");
   acciones.className = "flex flex-wrap gap-2";
-
-  // El subadministrador no puede modificar ni suspender a otro subadministrador
-  if (esAdminPrincipal || !esSubadmin) {
-    acciones.append(boton("Restablecer clave", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", () => restablecer(v)));
-    if (!suspendido) {
-      const esResp = v.rol === "respondedor";
-      if (!esSubadmin) {
-        acciones.append(boton(
-          esResp ? "Quitar de la red" : "Sumar a la red",
-          esResp ? "border border-[var(--verde)] bg-white text-[var(--verde)]" : "bg-[var(--maiz)] text-[var(--texto)] hover:brightness-105",
-          async () => { await (esResp ? quitarRespondedor(v.id) : designarRespondedor(v.id)); pintar(); },
-        ));
-      }
-      if (esAdminPrincipal) {
-        acciones.append(boton(
-          esSubadmin ? "Quitar subadmin" : "Hacer subadmin",
-          esSubadmin ? "border border-[var(--rojo)] bg-white text-[var(--rojo)]" : "bg-[var(--verde)] text-white hover:brightness-110",
-          async () => { await (esSubadmin ? quitarSubadmin(v.id) : designarSubadmin(v.id)); pintar(); },
-        ));
-      }
+  acciones.append(boton("Restablecer clave", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", () => restablecer(v)));
+  if (!suspendido) {
+    const esResp = v.rol === "respondedor";
+    if (!esSubadmin) {
+      acciones.append(boton(
+        esResp ? "Quitar de la red" : "Sumar a la red",
+        esResp ? "border border-[var(--verde)] bg-white text-[var(--verde)]" : "bg-[var(--maiz)] text-[var(--texto)] hover:brightness-105",
+        async () => { await (esResp ? quitarRespondedor(v.id) : designarRespondedor(v.id)); pintar(); },
+      ));
     }
-    acciones.append(suspendido
-      ? boton("Reactivar", "bg-[var(--verde-vivo)] text-[var(--texto)] hover:brightness-110", async () => { await reactivarVecino(v.id); pintar(); })
-      : boton("Suspender", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", async () => { await suspenderVecino(v.id); pintar(); }));
+    acciones.append(boton(
+      esSubadmin ? "Quitar subadmin" : "Hacer subadmin",
+      esSubadmin ? "border border-[var(--rojo)] bg-white text-[var(--rojo)]" : "bg-[var(--verde)] text-white hover:brightness-110",
+      async () => { await (esSubadmin ? quitarSubadmin(v.id) : designarSubadmin(v.id)); pintar(); },
+    ));
   }
+  acciones.append(suspendido
+    ? boton("Reactivar", "bg-[var(--verde-vivo)] text-[var(--texto)] hover:brightness-110", async () => { await reactivarVecino(v.id); pintar(); })
+    : boton("Suspender", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", async () => { await suspenderVecino(v.id); pintar(); }));
 
   li.append(datos, acciones);
   return li;
