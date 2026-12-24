@@ -33,10 +33,6 @@ if (!yo || (yo.rol !== "admin" && yo.rol !== "subadmin")) {
   iniciarOrigen();
   const esAdmin = yo.rol === "admin";
   const etiquetaRol = esAdmin ? "Administrador" : "Subadministrador";
-  if (!esAdmin) {
-    $("lugar-guardar").hidden = true;
-    $("registrar-lugar").hidden = true;
-  }
   $("operador").textContent = yo.nombre;
   $("operador-inicial").textContent = (yo.nombre || "A").trim().charAt(0).toUpperCase();
   $("operador-rol").textContent = etiquetaRol;
@@ -190,10 +186,8 @@ function tarjetaGestion(v) {
 
   const acciones = document.createElement("div");
   acciones.className = "flex flex-wrap gap-2";
-  if (esAdmin) {
-    acciones.append(boton("Restablecer clave", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", () => restablecer(v)));
-  }
-  if (!suspendido && esAdmin) {
+  acciones.append(boton("Restablecer clave", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", () => restablecer(v)));
+  if (!suspendido) {
     const esResp = v.rol === "respondedor";
     if (!esSubadmin) {
       acciones.append(boton(
@@ -737,19 +731,17 @@ function tarjetaLugar(l) {
       mapa?.flyTo([l.lat, l.lng], 18);
     }),
   );
-  if (yo.rol === "admin") {
-    acciones.push(
-      boton("Quitar", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", async () => {
-        if (!(await confirmar(`¿Quitar "${l.nombre}" de la lista? Los reportes que ya lo usaron no se borran.`, { si: "Sí, quitar" }))) return;
-        try {
-          await quitarLugar(l.id);
-          await pintarLugares();
-        } catch (err) {
-          await avisar(err.message);
-        }
-      }),
-    );
-  }
+  acciones.append(
+    boton("Quitar", "border border-[#cbd5c8] bg-white text-slate-700 hover:bg-green-50", async () => {
+      if (!(await confirmar(`¿Quitar "${l.nombre}" de la lista? Los reportes que ya lo usaron no se borran.`, { si: "Sí, quitar" }))) return;
+      try {
+        await quitarLugar(l.id);
+        await pintarLugares();
+      } catch (err) {
+        await avisar(err.message);
+      }
+    }),
+  );
   li.append(datos, acciones);
   return li;
 }

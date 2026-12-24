@@ -192,11 +192,9 @@ export async function contarVecinos() {
 }
 
 async function cambiarEstadoVecino(id, estado) {
-  const { error } = await supabase.rpc("gestionar_estado_vecino", {
-    p_id: id,
-    p_estado: estado,
-  });
+  const { data, error } = await supabase.from("perfiles").update({ estado }).eq("id", id).select("id");
   if (error) fallar(error);
+  if (!data?.length) throw new Error("No tienes permiso para cambiar a este vecino.");
 }
 
 export const aprobarVecino = (id) => cambiarEstadoVecino(id, "aprobado");
