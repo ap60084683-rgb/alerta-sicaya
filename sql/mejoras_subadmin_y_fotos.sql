@@ -35,6 +35,18 @@ AS $$
   );
 $$;
 
+CREATE OR REPLACE FUNCTION public.es_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.perfiles
+    WHERE id = auth.uid() AND estado = 'aprobado' AND rol = 'admin'
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION public.es_respondedor_o_operador()
 RETURNS boolean
 LANGUAGE sql
@@ -62,13 +74,74 @@ CREATE POLICY "operadores ven perfiles" ON public.perfiles
 
 DROP POLICY IF EXISTS "subadmin gestiona vecinos" ON public.perfiles;
 DROP POLICY IF EXISTS "operadores gestionan perfiles" ON public.perfiles;
-CREATE POLICY "operadores gestionan perfiles" ON public.perfiles
+DROP POLICY IF EXISTS "administradores gestionan perfiles" ON public.perfiles;
+CREATE POLICY "administradores gestionan perfiles" ON public.perfiles
   FOR UPDATE USING (
-    public.es_operador() AND rol <> 'admin'
+    public.es_admin() AND rol <> 'admin'
   )
   WITH CHECK (
-    public.es_operador() AND rol IN ('vecino', 'respondedor', 'subadmin')
+    public.es_admin() AND rol IN ('vecino', 'respondedor', 'subadmin')
   );
+
+CREATE OR REPLACE FUNCTION public.gestionar_estado_vecino(p_id uuid, p_estado text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  rol_objetivo text;
+BEGIN
+  IF NOT public.es_operador() THEN
+    RAISE EXCEPTION 'No tienes permiso para gestionar vecinos.';
+  END IF;
+  IF p_estado NOT IN ('aprobado', 'rechazado', 'suspendido') THEN
+    RAISE EXCEPTION 'Estado no permitido.';
+  END IF;
+
+  SELECT rol INTO rol_objetivo FROM public.perfiles WHERE id = p_id;
+  IF rol_objetivo IS NULL THEN
+    RAISE EXCEPTION 'Perfil no encontrado.';
+  END IF;
+  IF rol_objetivo IN ('admin', 'subadmin') THEN
+    RAISE EXCEPTION 'No puedes gestionar perfiles con ese rol.';
+  END IF;
+
+  UPDATE public.perfiles SET estado = p_estado WHERE id = p_id;
+END;
+$$;
+
+-- El subadmin solo puede aprobar, rechazar, suspender o reactivar perfiles.
+-- Este trigger impide que cambie roles o altere perfiles protegidos.
+CREATE OR REPLACE FUNCTION public.proteger_roles_subadmin()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  soy_subadmin boolean;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM public.perfiles
+    WHERE id = auth.uid() AND estado = 'aprobado' AND rol = 'subadmin'
+  ) INTO soy_subadmin;
+
+  IF soy_subadmin AND (
+    NEW.rol IS DISTINCT FROM OLD.rol
+    OR OLD.rol IN ('admin', 'subadmin')
+    OR NEW.rol = 'admin'
+  ) THEN
+    RAISE EXCEPTION 'Los subadministradores no pueden asignar roles ni modificar administradores.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS proteger_roles_subadmin ON public.perfiles;
+CREATE TRIGGER proteger_roles_subadmin
+BEFORE UPDATE ON public.perfiles
+FOR EACH ROW
+EXECUTE FUNCTION public.proteger_roles_subadmin();
 
 DROP POLICY IF EXISTS "operadores ven ubicaciones vivas" ON public.ubicaciones_vivas;
 CREATE POLICY "operadores ven ubicaciones vivas" ON public.ubicaciones_vivas
@@ -79,9 +152,13 @@ CREATE POLICY "operadores ven respuestas" ON public.respuestas
   FOR SELECT USING (public.es_operador());
 
 DROP POLICY IF EXISTS "operadores gestionan lugares" ON public.lugares_frecuentes;
-CREATE POLICY "operadores gestionan lugares" ON public.lugares_frecuentes
-  FOR ALL USING (public.es_operador())
-  WITH CHECK (public.es_operador());
+DROP POLICY IF EXISTS "operadores ven lugares" ON public.lugares_frecuentes;
+CREATE POLICY "operadores ven lugares" ON public.lugares_frecuentes
+  FOR SELECT USING (public.es_operador());
+
+CREATE POLICY "administradores gestionan lugares" ON public.lugares_frecuentes
+  FOR ALL USING (public.es_admin())
+  WITH CHECK (public.es_admin());
 
 -- 4. Permitir que respondedores y subadmin lean fotos del bucket 'evidencias'
 DROP POLICY IF EXISTS "respondedores y operadores ven evidencias" ON storage.objects;
