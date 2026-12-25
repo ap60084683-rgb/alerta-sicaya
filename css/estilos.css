@@ -117,6 +117,9 @@ html[data-tema="noche"] body[data-temable] .text-\[var\(--verde\)\] { color: #86
 html[data-tema="noche"] body[data-temable] .border-\[var\(--verde\)\] { border-color: #4ade80 !important; }
 html[data-tema="noche"] body[data-temable] .text-green-900 { color: #bbf7d0 !important; }
 html[data-tema="noche"] body[data-temable] .text-green-800 { color: #86efac !important; }
+html[data-tema="noche"] body[data-temable] .text-green-100,
+html[data-tema="noche"] body[data-temable] .text-green-50,
+html[data-tema="noche"] body[data-temable] .text-green-100\/80 { color: #bbf7d0 !important; }
 html[data-tema="noche"] body[data-temable] .bg-red-100 { background-color: #3b1414 !important; }
 html[data-tema="noche"] body[data-temable] .text-red-900 { color: #fecaca !important; }
 html[data-tema="noche"] body[data-temable] .campo { background: #0f1d15; color: #e8f1ea; border-color: #1f3a2b; }
@@ -126,14 +129,63 @@ html[data-tema="noche"] body[data-temable] .zona-oscura .bg-white { background-c
 html[data-tema="noche"] body[data-temable] .zona-oscura .text-\[var\(--verde\)\] { color: #14532d !important; }
 
 html[data-tema="dia"] body.login-shell {
-  background-image: linear-gradient(135deg, rgba(245, 247, 242, 0.94), rgba(226, 241, 230, 0.88)), url("img/hero.webp"), linear-gradient(135deg, #f5f7f2, #dcefe0) !important;
+  background-image: linear-gradient(135deg, rgba(245, 247, 242, 0.80), rgba(226, 241, 230, 0.70)), url("../img/hero.webp"), linear-gradient(135deg, #f5f7f2, #dcefe0) !important;
   color: #12201a;
 }
-html[data-tema="dia"] body.login-shell .text-white,
-html[data-tema="dia"] body.login-shell .text-white\/80 { color: #12201a !important; }
 html[data-tema="dia"] body.login-shell .text-green-100 { color: #365b42 !important; }
+html[data-tema="dia"] body.login-shell .text-green-50 { color: #365b42 !important; }
 html[data-tema="dia"] body.login-shell .bg-white\/10 { background-color: rgba(255, 255, 255, 0.76) !important; }
 html[data-tema="dia"] body.login-shell .bg-black\/25 { background-color: rgba(20, 83, 45, 0.12) !important; }
+html[data-tema="dia"] body.login-shell .entrada { color: #12201a; border-color: rgba(20, 83, 45, 0.18); }
+html[data-tema="dia"] body.login-shell .entrada .text-white { color: #12201a !important; }
+html[data-tema="dia"] body.login-shell .entrada [role="tablist"] { color: #365b42; background: rgba(20, 83, 45, 0.10); }
+html[data-tema="dia"] body.login-shell .entrada [role="tab"][aria-selected="false"] { color: #365b42 !important; }
+html[data-tema="dia"] body.login-shell .entrada [role="tab"][aria-selected="true"] { color: #ffffff !important; }
+
+html[data-tema="noche"] body.login-shell .entrada { color: #e8f1ea; }
+html[data-tema="noche"] body.login-shell .entrada { background: rgba(19, 36, 27, 0.96) !important; border-color: rgba(187, 247, 208, 0.16); }
+html[data-tema="noche"] body.login-shell .entrada [role="tablist"] { color: #bbf7d0; background: rgba(0, 0, 0, 0.28); }
+html[data-tema="noche"] body.login-shell .entrada [role="tab"][aria-selected="true"] { color: #ffffff !important; }
+
+.login-home-link {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+.login-home-link:hover { color: var(--maiz); }
+
+/* Acceso móvil: prioriza el formulario y evita una portada demasiado larga. */
+@media (max-width: 1023px) {
+  body.login-shell main > section:first-child { display: none; }
+  body.login-shell main { grid-template-columns: 1fr; padding-top: 0.5rem; }
+  body.login-shell header { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  body.login-shell header nav { display: none; }
+}
+
+@media (max-width: 639px) {
+  body.login-shell header { gap: 0.5rem; padding-inline: 1rem; }
+  body.login-shell header .titulo { font-size: 1.125rem; }
+  body.login-shell .login-home-link { font-size: 0.875rem; }
+  body.login-shell main { padding-inline: 0.75rem; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  body.login-shell .entrada {
+    max-width: none;
+    width: 100%;
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+  }
+  body.login-shell .entrada > h2 { font-size: 1.75rem; }
+  body.login-shell .entrada [role="tablist"] { margin-top: 1rem; }
+  body.login-shell #form-registro { max-height: 62vh; }
+  body.login-shell .campo { min-height: 3rem; }
+  body.login-shell .boton-tema { left: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+  body.login-shell.con-chip-instalar .boton-tema { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+}
 
 html[data-tema="dia"] body.comunidad-shell .comunidad-aviso {
   background: #ffffff;

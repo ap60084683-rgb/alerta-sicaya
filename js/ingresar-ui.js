@@ -14,10 +14,6 @@ document.querySelectorAll("[data-ver]").forEach((boton) => {
 document.querySelectorAll("[data-ir]").forEach((enlace) => {
   enlace.onclick = () => $(`tab-${enlace.dataset.ir}`).click();
 });
-$("ir-registro").onclick = (e) => {
-  e.preventDefault();
-  $("tab-registro").click();
-};
 if (location.hash === "#registro") $("tab-registro").click();
 
 // Por ahora la contraseña la restablece el serenazgo
