@@ -3,6 +3,7 @@ import {
 } from "./backend.js";
 import { gravedadDe } from "./gravedad.js";
 import { confirmar } from "./dialogo.js";
+import { agregarCapasMapa } from "./mapas.js";
 
 const $ = (id) => document.getElementById(id);
 const yo = await usuarioActual();
@@ -29,7 +30,9 @@ let pin = null;
 let circulo = null;
 let vigilante = null;
 let relojUbicacion = null;
+let busquedaUbicacion = 0;
 let seguimiento = null; // ubicación en vivo: { id, vigilante, ultimo, bloqueo }
+let validandoSiguiente = false;
 
 if (!yo) {
   location.replace("ingresar.html");
@@ -91,10 +94,20 @@ function mostrarPaso(n) {
 $("atras").onclick = () => mostrarPaso(paso === 3 ? 2 : 1);
 
 $("siguiente").onclick = async () => {
-  if (!pos && !(await confirmar("No marcaste el lugar del incidente. ¿Continuar sin ubicación?", { si: "Continuar" }))) return;
-  if (pos && !pos.manual && pos.precision > 100 &&
-      !(await confirmar(`Tu ubicación es aproximada (unos ${pos.precision} metros de error). Para que lleguen al lugar exacto, toca en el mapa donde ocurre.`, { si: "Enviar así", no: "Marcar en el mapa" }))) return;
-  mostrarPaso(3);
+  if (validandoSiguiente) return;
+  validandoSiguiente = true;
+  $("siguiente").disabled = true;
+  $("atras").disabled = true;
+  try {
+    if (!pos && !(await confirmar("No marcaste el lugar del incidente. ¿Continuar sin ubicación?", { si: "Continuar" }))) return;
+    if (pos && !pos.manual && pos.precision > 100 &&
+        !(await confirmar(`Tu ubicación es aproximada (unos ${pos.precision} metros de error). Para que lleguen al lugar exacto, toca en el mapa donde ocurre.`, { si: "Enviar así", no: "Marcar en el mapa" }))) return;
+    mostrarPaso(3);
+  } finally {
+    validandoSiguiente = false;
+    $("siguiente").disabled = false;
+    $("atras").disabled = false;
+  }
 };
 
 /* ---------- Paso 1: qué está pasando ---------- */
@@ -169,12 +182,22 @@ $("volver-grupos").onclick = () => {
 function iniciarMapa() {
   if (typeof L === "undefined") return; // sin mapa se usa solo el GPS
   mapa = L.map("mapa-reporte").setView([-12.0152, -75.2802], 15); // plaza de Sicaya
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap",
-  }).addTo(mapa);
+  agregarCapasMapa(L, mapa, { defecto: "satelite" });
   // Tocar el mapa marca el punto exacto del incidente
   mapa.on("click", (e) => colocarPin(e.latlng.lat, e.latlng.lng, true, null));
+}
+
+function cancelarBusquedaUbicacion() {
+  busquedaUbicacion += 1;
+  if (relojUbicacion !== null) {
+    clearTimeout(relojUbicacion);
+    relojUbicacion = null;
+  }
+  if (vigilante !== null) {
+    navigator.geolocation.clearWatch(vigilante);
+    vigilante = null;
+  }
+  restaurarBotonReubicar();
 }
 
 function limpiarPin() {
@@ -185,6 +208,12 @@ function limpiarPin() {
 }
 
 function colocarPin(lat, lng, manual, precision, lugar = null) {
+  if (manual) {
+    cancelarBusquedaUbicacion();
+    if (!lugar) $("lugares").value = "";
+    mostrarGuiaPermiso(false);
+    aviso("");
+  }
   pos = { lat, lng, manual, precision, lugar };
   if (mapa) {
     if (!pin) {
@@ -258,6 +287,8 @@ async function estadoPermisoGPS() {
 }
 
 function ubicar(desdeBoton = false) {
+  cancelarBusquedaUbicacion();
+  const busquedaActual = busquedaUbicacion;
   const cuadro = $("ubicacion");
   cuadro.style.color = "";
   cuadro.textContent = "Buscando tu ubicación...";
@@ -301,15 +332,6 @@ function ubicar(desdeBoton = false) {
     return;
   }
 
-  if (relojUbicacion !== null) {
-    clearTimeout(relojUbicacion);
-    relojUbicacion = null;
-  }
-  if (vigilante !== null) {
-    navigator.geolocation.clearWatch(vigilante);
-    vigilante = null;
-  }
-
   if (desdeBoton) {
     $("reubicar").disabled = true;
     $("reubicar").textContent = "Buscando tu ubicación...";
@@ -319,6 +341,7 @@ function ubicar(desdeBoton = false) {
   let obtuvoLectura = false;
 
   const detener = (silencioso = false) => {
+    if (busquedaActual !== busquedaUbicacion) return;
     if (relojUbicacion !== null) {
       clearTimeout(relojUbicacion);
       relojUbicacion = null;
@@ -337,6 +360,7 @@ function ubicar(desdeBoton = false) {
   };
 
   const alRecibirPosicion = (p) => {
+    if (busquedaActual !== busquedaUbicacion) return;
     if (pos?.manual) {
       detener(true);
       return; // si el vecino ya marcó el punto en el mapa, no se lo cambiamos
@@ -364,6 +388,7 @@ function ubicar(desdeBoton = false) {
 
   // Verificar estado del permiso primero para mostrar el pre-aviso correcto
   estadoPermisoGPS().then((estado) => {
+    if (busquedaActual !== busquedaUbicacion) return;
     if (estado === "denied") {
       // Permiso ya bloqueado: mostrar guía de inmediato sin intentar el GPS
       restaurarBotonReubicar();
@@ -381,37 +406,46 @@ function ubicar(desdeBoton = false) {
     }
 
     // Escucha el GPS; si falla en interiores, intenta con red/Wi-Fi como respaldo
-    vigilante = navigator.geolocation.watchPosition(
-      alRecibirPosicion,
-      (e) => {
-        if (vigilante !== null) {
-          navigator.geolocation.clearWatch(vigilante);
-          vigilante = null;
-        }
-        if (!obtuvoLectura && (e.code === 2 || e.code === 3)) {
-          // Intento de respaldo: ubicación por red/Wi-Fi (menos precisa pero disponible en interiores)
-          navigator.geolocation.getCurrentPosition(
-            (p) => {
-              alRecibirPosicion(p);
-              detener(true);
-            },
-            (e2) => {
-              detener(true);
-              if (!obtuvoLectura) mostrarError(e2.code);
-            },
-            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-          );
-          return;
-        }
-        detener(true);
-        if (!obtuvoLectura) mostrarError(e.code);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
-    );
+    try {
+      vigilante = navigator.geolocation.watchPosition(
+        alRecibirPosicion,
+        (e) => {
+          if (busquedaActual !== busquedaUbicacion) return;
+          if (vigilante !== null) {
+            navigator.geolocation.clearWatch(vigilante);
+            vigilante = null;
+          }
+          if (!obtuvoLectura && (e.code === 2 || e.code === 3)) {
+            // Intento de respaldo: ubicación por red/Wi-Fi (menos precisa pero disponible en interiores)
+            navigator.geolocation.getCurrentPosition(
+              (p) => {
+                if (busquedaActual !== busquedaUbicacion) return;
+                alRecibirPosicion(p);
+                detener(true);
+              },
+              (e2) => {
+                if (busquedaActual !== busquedaUbicacion) return;
+                detener(true);
+                if (!obtuvoLectura) mostrarError(e2.code);
+              },
+              { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+            );
+            return;
+          }
+          detener(true);
+          if (!obtuvoLectura) mostrarError(e.code);
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
+      );
+    } catch {
+      detener(true);
+      mostrarError(2);
+      return;
+    }
 
-    const miBusqueda = vigilante;
+    const miVigilante = vigilante;
     relojUbicacion = setTimeout(() => {
-      if (vigilante === miBusqueda) detener();
+      if (busquedaActual === busquedaUbicacion && vigilante === miVigilante) detener();
     }, 20000);
   });
 }
@@ -452,11 +486,16 @@ $("peligro-no").onclick = () => marcarPeligro(false);
 
 $("form").onsubmit = async (e) => {
   e.preventDefault();
-  if (paso !== 3) return; // evita enviar por error con la tecla Enter en los pasos anteriores
+  if (paso !== 3 || $("enviar").disabled) return; // evita enviar por error con la tecla Enter en los pasos anteriores
   if (!tipo) return aviso("Elige qué está pasando.");
   if (enPeligro === null) return aviso("Responde si hay alguien herido o en peligro ahora.");
   aviso("");
   $("enviar").disabled = true;
+  $("enviar").textContent = "Enviando reporte...";
+  $("atras").disabled = true;
+  $("peligro-si").disabled = true;
+  $("peligro-no").disabled = true;
+  $("en-vivo").disabled = true;
   try {
     reporteId = await enviarReporte({
       tipo: tipo.nombre,
@@ -475,11 +514,23 @@ $("form").onsubmit = async (e) => {
     $("form").hidden = true;
     $("progreso").hidden = true;
     irAExtra("foto");
-    if ($("en-vivo").checked && reporteId && navigator.geolocation) iniciarSeguimiento(reporteId);
+    if ($("en-vivo").checked && reporteId) {
+      if (navigator.geolocation) iniciarSeguimiento(reporteId);
+      else {
+        $("vivo-panel").hidden = false;
+        $("vivo-parar").hidden = true;
+        $("vivo-estado").textContent = "Este navegador no permite compartir la ubicación en vivo.";
+      }
+    }
   } catch (err) {
     aviso(err.message);
   } finally {
     $("enviar").disabled = false;
+    $("enviar").textContent = "Enviar reporte";
+    $("atras").disabled = false;
+    $("peligro-si").disabled = false;
+    $("peligro-no").disabled = false;
+    $("en-vivo").disabled = false;
   }
 };
 
@@ -504,16 +555,31 @@ function comprimir(archivo, max = 900, calidad = 0.6) {
   return new Promise((ok, fallo) => {
     const img = new Image();
     const url = URL.createObjectURL(archivo);
-    img.onload = () => {
-      const escala = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * escala);
-      c.height = Math.round(img.height * escala);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    let terminado = false;
+    const finalizar = (resultado, error = null) => {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(limite);
       URL.revokeObjectURL(url);
-      ok(c.toDataURL("image/jpeg", calidad));
+      if (error) fallo(error);
+      else ok(resultado);
     };
-    img.onerror = () => fallo(new Error("No se pudo leer la foto."));
+    const limite = setTimeout(() => finalizar(null, new Error("La foto tardó demasiado en prepararse. Intenta con otra.")), 20000);
+    img.onload = () => {
+      try {
+        const escala = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * escala);
+        c.height = Math.round(img.height * escala);
+        const contexto = c.getContext("2d");
+        if (!contexto) throw new Error("No se pudo preparar la foto.");
+        contexto.drawImage(img, 0, 0, c.width, c.height);
+        finalizar(c.toDataURL("image/jpeg", calidad));
+      } catch (err) {
+        finalizar(null, err);
+      }
+    };
+    img.onerror = () => finalizar(null, new Error("No se pudo leer la foto."));
     img.src = url;
   });
 }
@@ -521,22 +587,33 @@ function comprimir(archivo, max = 900, calidad = 0.6) {
 $("foto").onchange = async (e) => {
   const archivo = e.target.files[0];
   if (!archivo) return;
+  foto = null;
+  $("vista").hidden = true;
+  $("foto-enviar").hidden = true;
+  avisoFoto("");
+  $("foto").disabled = true;
+  $("tomar-foto").textContent = "Preparando foto...";
   try {
     foto = await comprimir(archivo);
     $("vista").src = foto;
     $("vista").hidden = false;
     $("foto-enviar").hidden = false;
-    $("tomar-foto").textContent = "Tomar otra foto";
-    avisoFoto("");
   } catch (err) {
     foto = null;
+    $("foto").value = "";
     avisoFoto(err.message);
+  } finally {
+    $("foto").disabled = false;
+    $("tomar-foto").textContent = foto ? "Tomar otra foto" : "Tomar foto";
   }
 };
 
 $("foto-enviar").onclick = async () => {
   if (!foto) return;
   $("foto-enviar").disabled = true;
+  $("foto-enviar").textContent = "Enviando foto...";
+  $("foto-omitir").disabled = true;
+  $("foto").disabled = true;
   try {
     await agregarDetalle(reporteId, { foto });
     irAExtra("texto");
@@ -544,6 +621,9 @@ $("foto-enviar").onclick = async () => {
     avisoFoto(err.message);
   } finally {
     $("foto-enviar").disabled = false;
+    $("foto-enviar").textContent = "Enviar esta foto";
+    $("foto-omitir").disabled = false;
+    $("foto").disabled = false;
   }
 };
 
@@ -553,6 +633,8 @@ $("texto-enviar").onclick = async () => {
   const texto = $("texto").value.trim();
   if (!texto) return irAExtra("fin");
   $("texto-enviar").disabled = true;
+  $("texto-enviar").textContent = "Enviando...";
+  $("texto-omitir").disabled = true;
   try {
     await agregarDetalle(reporteId, { texto });
     irAExtra("fin");
@@ -561,6 +643,8 @@ $("texto-enviar").onclick = async () => {
     $("texto-aviso").hidden = false;
   } finally {
     $("texto-enviar").disabled = false;
+    $("texto-enviar").textContent = "Enviar";
+    $("texto-omitir").disabled = false;
   }
 };
 
@@ -570,32 +654,46 @@ $("texto-omitir").onclick = () => irAExtra("fin");
 
 function iniciarSeguimiento(id) {
   detenerSeguimiento(false);
-  seguimiento = { id, vigilante: null, ultimo: 0, bloqueo: null };
+  const actual = { id, vigilante: null, ultimo: 0, bloqueo: null };
+  seguimiento = actual;
   $("vivo-panel").hidden = false;
   $("vivo-parar").hidden = false;
   $("vivo-estado").textContent = "Compartiendo tu ubicación en vivo. Mantén esta pantalla abierta.";
   // Evita que la pantalla se apague mientras se comparte la ubicación
   navigator.wakeLock?.request("screen")
-    .then((b) => { if (seguimiento) seguimiento.bloqueo = b; else b.release(); })
+    .then((b) => { if (seguimiento === actual) actual.bloqueo = b; else b.release(); })
     .catch(() => {});
-  seguimiento.vigilante = navigator.geolocation.watchPosition(
-    enviarPosicion,
-    () => { $("vivo-estado").textContent = "No se pudo leer tu ubicación para compartirla en vivo."; },
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-  );
+  try {
+    actual.vigilante = navigator.geolocation.watchPosition(
+      (p) => enviarPosicion(actual, p),
+      (error) => {
+        if (seguimiento !== actual) return;
+        if (error.code === 1) {
+          detenerSeguimiento(false);
+          $("vivo-estado").textContent = "El permiso de ubicación se quitó. Dejamos de compartir tu ubicación.";
+        } else {
+          $("vivo-estado").textContent = "No se pudo leer tu ubicación para compartirla en vivo.";
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+    );
+  } catch {
+    detenerSeguimiento(false);
+    $("vivo-estado").textContent = "No se pudo iniciar la ubicación en vivo.";
+  }
 }
 
-async function enviarPosicion(p) {
-  const s = seguimiento;
-  if (!s || Date.now() - s.ultimo < 10000) return; // como máximo una vez cada 10 segundos
+async function enviarPosicion(s, p) {
+  if (seguimiento !== s || Date.now() - s.ultimo < 10000) return; // como máximo una vez cada 10 segundos
   s.ultimo = Date.now();
   try {
     await actualizarUbicacionViva(s.id, p.coords.latitude, p.coords.longitude, Math.round(p.coords.accuracy));
-    if (seguimiento === s) {
-      $("vivo-estado").textContent = `Compartiendo tu ubicación en vivo (última vez: ${new Date().toLocaleTimeString("es-PE")}). Mantén esta pantalla abierta.`;
-    }
+    if (seguimiento !== s) return;
+    $("vivo-estado").textContent = `Compartiendo tu ubicación en vivo (última vez: ${new Date().toLocaleTimeString("es-PE")}). Mantén esta pantalla abierta.`;
   } catch (err) {
+    if (seguimiento !== s) return;
     if (/cerrada|permiso/i.test(err.message)) detenerSeguimiento(true); // la alerta ya se cerró
+    else $("vivo-estado").textContent = "No se pudo actualizar tu ubicación. Revisa tu conexión; volveremos a intentarlo.";
   }
 }
 
@@ -617,11 +715,14 @@ $("vivo-parar").onclick = () => detenerSeguimiento(false);
 $("otro").onclick = async () => {
   if (seguimiento && !(await confirmar("Si envías otro reporte dejarás de compartir tu ubicación del anterior. ¿Continuar?", { si: "Continuar" }))) return;
   detenerSeguimiento(false);
+  cancelarBusquedaUbicacion();
   $("form").reset();
   tipo = null;
   foto = null;
   reporteId = null;
+  $("foto").value = "";
   $("texto").value = "";
+  $("lugares").value = "";
   $("vista").hidden = true;
   $("foto-enviar").hidden = true;
   $("tomar-foto").textContent = "Tomar foto";
