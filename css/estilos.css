@@ -142,6 +142,12 @@ html[data-tema="dia"] body.login-shell .entrada [role="tablist"] { color: #365b4
 html[data-tema="dia"] body.login-shell .entrada [role="tab"][aria-selected="false"] { color: #365b42 !important; }
 html[data-tema="dia"] body.login-shell .entrada [role="tab"][aria-selected="true"] { color: #ffffff !important; }
 
+.login-shell #btn-ingresar { background-color: #0B5D2E; color: #ffffff; }
+.login-shell #btn-ingresar:hover:not(:disabled) { background-color: #084722; }
+html[data-tema="dia"] body.login-shell .entrada #btn-ingresar { color: #ffffff !important; }
+.login-shell .text-amber-800 { color: #92400e; }
+.login-shell .text-red-700 { color: #b91c1c; }
+
 html[data-tema="noche"] body.login-shell .entrada { color: #e8f1ea; }
 html[data-tema="noche"] body.login-shell .entrada { background: rgba(19, 36, 27, 0.96) !important; border-color: rgba(187, 247, 208, 0.16); }
 html[data-tema="noche"] body.login-shell .entrada [role="tablist"] { color: #bbf7d0; background: rgba(0, 0, 0, 0.28); }
