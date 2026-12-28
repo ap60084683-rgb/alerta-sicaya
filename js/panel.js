@@ -26,6 +26,7 @@ const tituloBase = document.title;
 let parpadeo = null;
 let ultimasAlertas = [];
 let filtroTexto = "";
+let solicitudesEnActualizacion = false;
 
 if (!yo || (yo.rol !== "admin" && yo.rol !== "subadmin")) {
   location.replace("ingresar.html");
@@ -55,6 +56,12 @@ if (!yo || (yo.rol !== "admin" && yo.rol !== "subadmin")) {
     location.replace("ingresar.html");
   };
   pintar();
+  setInterval(() => {
+    if (document.visibilityState === "visible") actualizarSolicitudes();
+  }, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") actualizarSolicitudes();
+  });
   iniciarMapa();
   $("sonido").onclick = async () => {
     const activo = await alternarSonido();
@@ -118,15 +125,29 @@ function tarjeta(v) {
 }
 
 async function pintar() {
-  const [pendientes, conteo, vecinos] = await Promise.all([listarPendientes(), contarVecinos(), listarVecinos()]);
-  $("n-pendientes").textContent = conteo.pendientes;
-  $("nav-pendientes").textContent = conteo.pendientes;
-  $("n-aprobados").textContent = conteo.aprobados;
-  $("lista").replaceChildren(...pendientes.map(tarjeta));
-  $("vacio").hidden = pendientes.length > 0;
+  const [vecinos] = await Promise.all([listarVecinos(), actualizarSolicitudes()]);
   $("vecinos").replaceChildren(...vecinos.map(tarjetaGestion));
   pintarEquipo(vecinos);
   pintarLugares();
+}
+
+async function actualizarSolicitudes() {
+  if (solicitudesEnActualizacion) return;
+  solicitudesEnActualizacion = true;
+  try {
+    const [pendientes, conteo] = await Promise.all([listarPendientes(), contarVecinos()]);
+    $("n-pendientes").textContent = conteo.pendientes;
+    $("nav-pendientes").textContent = conteo.pendientes;
+    $("n-aprobados").textContent = conteo.aprobados;
+    $("lista").replaceChildren(...pendientes.map(tarjeta));
+    $("vacio").hidden = pendientes.length > 0;
+    $("error-solicitudes").hidden = true;
+  } catch (err) {
+    $("error-solicitudes").textContent = `No se pudieron actualizar las solicitudes: ${err.message}`;
+    $("error-solicitudes").hidden = false;
+  } finally {
+    solicitudesEnActualizacion = false;
+  }
 }
 
 function pintarEquipo(vecinos) {
