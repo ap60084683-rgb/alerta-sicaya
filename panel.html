@@ -98,6 +98,15 @@
         </div>
       </section>
 
+      <!-- Reportes recibidos primero para facilitar la atención en el centro de monitoreo -->
+      <section id="alertas-seccion" class="flex flex-col gap-4">
+        <h2 class="titulo text-2xl font-bold">Alertas recientes</h2>
+        <ul id="alertas" class="flex flex-col gap-4"></ul>
+        <p id="sin-alertas" class="dash-card border-dashed text-slate-600" hidden>
+          Sin alertas por ahora. Cuando un vecino envíe un reporte, aparecerá aquí al instante.
+        </p>
+      </section>
+
       <!-- 4 Tarjetas KPI (como la imagen) -->
       <section class="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div class="dash-kpi-principal flex flex-col justify-between gap-2">
@@ -176,15 +185,6 @@
           </div>
           <ul id="equipo-lista" class="flex flex-col gap-2 text-sm"></ul>
         </div>
-      </section>
-
-      <!-- Alertas en detalle -->
-      <section id="alertas-seccion" class="flex flex-col gap-4">
-        <h2 class="titulo text-2xl font-bold">Alertas recientes</h2>
-        <ul id="alertas" class="flex flex-col gap-4"></ul>
-        <p id="sin-alertas" class="dash-card border-dashed text-slate-600" hidden>
-          Sin alertas por ahora. Cuando un vecino envíe un reporte, aparecerá aquí al instante.
-        </p>
       </section>
 
       <!-- Solicitudes de vecinos -->
