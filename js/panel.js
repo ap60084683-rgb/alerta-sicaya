@@ -100,7 +100,9 @@ function tarjeta(v) {
   nombre.textContent = v.nombre;
   const detalle = document.createElement("p");
   detalle.className = "text-sm text-slate-700";
-  detalle.textContent = `DNI ${v.dni}, celular ${v.celular}${v.correo ? ", " + v.correo : ""}, sector ${v.sector || "sin indicar"}`;
+  const identificador = v.dni ? `DNI ${v.dni}` : `Correo ${v.correo}`;
+  const correo = v.dni && v.correo ? `, correo ${v.correo}` : "";
+  detalle.textContent = `${identificador}, celular ${v.celular}${correo}, sector ${v.sector || "sin indicar"}`;
   datos.append(nombre, detalle);
   if (v.tutor_nombre) {
     const tutor = document.createElement("p");
@@ -202,7 +204,7 @@ function tarjetaGestion(v) {
   nombre.textContent = v.nombre + etiquetaRol + (suspendido ? " (Suspendido)" : "");
   const detalle = document.createElement("p");
   detalle.className = "text-sm text-slate-600";
-  detalle.textContent = `DNI ${v.dni}, celular ${v.celular}`;
+  detalle.textContent = `${v.dni ? `DNI ${v.dni}` : `Correo ${v.correo}`}, celular ${v.celular}`;
   datos.append(nombre, detalle);
 
   const acciones = document.createElement("div");
@@ -692,7 +694,8 @@ async function restablecer(v) {
   if (!(await confirmar(`¿Restablecer la contraseña de ${v.nombre}? La contraseña actual dejará de funcionar.`, { si: "Sí, restablecer" }))) return;
   try {
     const clave = await restablecerClave(v.id);
-    $("dlg-nombre").textContent = `${v.nombre}, DNI ${v.dni}, celular ${v.celular}`;
+    const identificador = v.dni ? `DNI ${v.dni}` : `correo ${v.correo}`;
+    $("dlg-nombre").textContent = `${v.nombre}, ${identificador}, celular ${v.celular}`;
     $("dlg-valor").textContent = clave;
     $("dlg-copiar").onclick = () => navigator.clipboard?.writeText(clave);
     $("dlg-cerrar").onclick = () => {

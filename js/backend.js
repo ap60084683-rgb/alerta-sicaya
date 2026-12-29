@@ -3,7 +3,7 @@
    La clave publicable es pública por diseño: la seguridad la dan las reglas de esquema.sql. */
 
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/+esm";
-import { aCorreoInterno } from "./acceso.js";
+import { aCorreoInterno, esDNI } from "./acceso.js";
 
 const SUPABASE_URL = "https://kxihtlcrdofsljhtpmxb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cnlup8qfynRB3LcmEX6Mlg_kIlQf7tk";
@@ -14,12 +14,12 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { detectSessio
 function traducir(error) {
   const m = (error?.message || "").toLowerCase();
   if (m.includes("invalid login")) return "Correo o contraseña incorrectos.";
-  if (m.includes("already registered")) return "Ya existe una cuenta con ese DNI.";
+  if (m.includes("already registered")) return "Ya existe una cuenta con ese DNI o correo electrónico.";
   if (m.includes("different from the old password")) return "La contraseña nueva debe ser distinta de la anterior.";
   if (m.includes("password should")) return "La contraseña debe tener al menos 6 caracteres.";
   if (m.includes("rate limit")) return "Demasiados intentos. Espera unos minutos.";
   if (m.includes("limite_reportes")) return "Enviaste muchos reportes en poco tiempo. Espera un momento o llama directamente al serenazgo.";
-  if (m.includes("database error saving new user")) return "Ya existe una cuenta con ese DNI.";
+  if (m.includes("database error saving new user")) return "Ya existe una cuenta con ese DNI o correo electrónico.";
   if (m.includes("sin_permiso")) return "No tienes permiso para esta acción.";
   if (m.includes("alerta_cerrada")) return "Esta alerta ya fue cerrada.";
   if (m.includes("failed to fetch")) return "No hay conexión con el servidor. Revisa tu internet.";
@@ -42,9 +42,12 @@ async function leerPerfil(id) {
   return data;
 }
 
-export async function registrarVecino({ nombre, dni, correo, celular, sector, nacimiento, tutorNombre, tutorCelular, clave }) {
+export async function registrarVecino({ nombre, identificador, celular, sector, nacimiento, tutorNombre, tutorCelular, clave }) {
+  const acceso = identificador.trim().toLowerCase();
+  const dni = esDNI(acceso) ? acceso : null;
+  const correo = dni ? null : acceso;
   const { error } = await supabase.auth.signUp({
-    email: aCorreoInterno(dni), // el vecino ingresa con su DNI
+    email: aCorreoInterno(acceso),
     password: clave,
     options: {
       data: {
@@ -203,7 +206,7 @@ export const rechazarVecino = (id) => cambiarEstadoVecino(id, "rechazado");
 export async function listarVecinos() {
   const { data, error } = await supabase
     .from("perfiles")
-    .select("id, nombre, dni, celular, estado, rol")
+    .select("id, nombre, dni, correo, celular, estado, rol")
     .in("rol", ["vecino", "respondedor", "subadmin"])
     .in("estado", ["aprobado", "suspendido"])
     .order("nombre");

@@ -64,10 +64,10 @@ formularios.registro.onsubmit = async (e) => {
   const boton = $("btn-registro");
   ocupado(boton, "Enviando...", true);
   try {
+    const identificador = $("rg-identificador").value.trim();
     await registrarVecino({
       nombre: $("rg-nombre").value.trim(),
-      dni: $("rg-dni").value.trim(),
-      correo: $("rg-correo").value.trim().toLowerCase(),
+      identificador,
       celular: $("rg-celular").value.trim(),
       sector: $("rg-sector").value,
       nacimiento: $("rg-nacimiento").value,
@@ -76,7 +76,7 @@ formularios.registro.onsubmit = async (e) => {
       clave: $("rg-clave").value,
     });
     formularios.registro.reset();
-    aviso("Solicitud enviada. El serenazgo te llamará o escribirá a tu celular para confirmar. Para ingresar usarás tu DNI y tu contraseña.", "ok");
+    aviso(`Solicitud enviada. El serenazgo te llamará o escribirá a tu celular para confirmar. Para ingresar usarás ${identificador} y tu contraseña.`, "ok");
   } catch (err) {
     aviso(err.message);
   } finally {

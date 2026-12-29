@@ -116,12 +116,9 @@
         <label class="flex flex-col gap-1 text-sm font-medium">Nombre completo
           <input id="rg-nombre" type="text" required autocomplete="name" class="campo !text-base text-[var(--texto)]">
         </label>
-        <label class="flex flex-col gap-1 text-sm font-medium">DNI
-          <input id="rg-dni" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required class="campo !text-base text-[var(--texto)]">
-          <span class="text-xs text-green-100">Con tu DNI y tu contraseña entrarás a la página.</span>
-        </label>
-        <label class="flex flex-col gap-1 text-sm font-medium">Correo electrónico
-          <input id="rg-correo" type="email" required autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo !text-base text-[var(--texto)]" placeholder="tucorreo@ejemplo.com">
+        <label class="flex flex-col gap-1 text-sm font-medium">DNI o correo electrónico
+          <input id="rg-identificador" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" pattern="[0-9]{8}|[^@\s]+@[^@\s]+\.[^@\s]+" title="Escribe un DNI de 8 números o un correo electrónico válido" class="campo !text-base text-[var(--texto)]" placeholder="8 números o tu correo">
+          <span class="text-xs text-green-100">Elige uno. Usarás este mismo dato y tu contraseña para ingresar.</span>
         </label>
         <label class="flex flex-col gap-1 text-sm font-medium">Celular
           <input id="rg-celular" type="tel" inputmode="numeric" pattern="9[0-9]{8}" title="9 dígitos, empieza con 9" maxlength="9" required autocomplete="tel" class="campo !text-base text-[var(--texto)]">
