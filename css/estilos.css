@@ -199,8 +199,9 @@ html[data-tema="dia"] body.comunidad-shell .comunidad-aviso {
 }
 
 html[data-tema="noche"] body.dash-shell { background: #0b1710; color: #e8f1ea; }
-html[data-tema="noche"] body.dash-shell p.text-\[var\(--texto\)\] { color: #e8f1ea !important; }
-html[data-tema="noche"] body.dash-shell .boton-llamar { color: #e8f1ea !important; }
+html[data-tema="noche"] body.dash-shell .text-\[var\(--texto\)\] { color: #e8f1ea !important; }
+html[data-tema="noche"] body.dash-shell .bg-\[var\(--maiz\)\].text-\[var\(--texto\)\],
+html[data-tema="noche"] body.dash-shell .bg-\[var\(--verde-vivo\)\].text-\[var\(--texto\)\] { color: #12201a !important; }
 html[data-tema="noche"] body.dash-shell .dash-sidebar,
 html[data-tema="noche"] body.dash-shell .dash-card,
 html[data-tema="noche"] body.dash-shell .dash-kpi,
