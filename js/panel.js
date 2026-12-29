@@ -430,7 +430,7 @@ function tarjetaAlerta(r) {
     if (r.usuarioCelular) {
       const llamar = document.createElement("a");
       llamar.href = `tel:${r.usuarioCelular}`;
-      llamar.className = "rounded-lg border border-[#cbd5c8] bg-white px-3 py-1.5 font-semibold text-[var(--texto)] hover:bg-green-50";
+      llamar.className = "boton-llamar rounded-lg border border-[#cbd5c8] bg-white px-3 py-1.5 font-semibold text-[var(--texto)] hover:bg-green-50";
       llamar.textContent = `Llamar: ${r.usuarioCelular}`;
       contacto.append(llamar);
     }
